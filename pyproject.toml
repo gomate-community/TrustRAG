@@ -9,7 +9,6 @@ description = "RAG Framework within Reliable input, Trusted output"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "gomate-community", email = "yanqiang@ict.ac.cn" }]
-license = { text = "Apache-2.0" }
 
 [project.urls]
 Homepage = "https://github.com/gomate-community/TrustRAG"
