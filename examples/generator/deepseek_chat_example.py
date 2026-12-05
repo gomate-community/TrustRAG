@@ -1,8 +1,9 @@
+import os
 from trustrag.modules.generator.chat import DeepSeekChat
 
 if __name__ == '__main__':
 
-    api_key = "sk-04031f18c05a4dd5a561d33d984ca40f"  # 替换为你的 DeepSeek API Key
+    api_key = os.getenv("DEEPSEEK_API_KEY")  # 在环境变量中设置你的 DeepSeek API Key
     deepseek_chat = DeepSeekChat(key=api_key)
 
     system_prompt = "You are a helpful assistant."

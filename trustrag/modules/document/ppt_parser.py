@@ -48,6 +48,8 @@ class PptParser(object):
         return txts
 
 if __name__ == '__main__':
+    import sys
+
     pp=PptParser()
-    txts=pp.parse('/data/users/searchgpt/yq/GoMate/data/docs/集成电路封装材料-光敏材料.pptx')
+    txts=pp.parse(sys.argv[1])
     print(txts)

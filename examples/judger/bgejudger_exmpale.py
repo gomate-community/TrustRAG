@@ -14,7 +14,7 @@ from trustrag.modules.judger.bge_judger import BgeJudger, BgeJudgerConfig
 
 if __name__ == '__main__':
     judger_config = BgeJudgerConfig(
-        model_name_or_path="/data/users/searchgpt/pretrained_models/bge-reranker-large"
+        model_name_or_path="BAAI/bge-reranker-large"
     )
 
     bge_judger = BgeJudger(judger_config)

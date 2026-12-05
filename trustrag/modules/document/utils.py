@@ -16,23 +16,8 @@ from typing import Union
 
 import chardet
 
-# 获取当前文件所在的路径
-current_path = pathlib.Path(__file__).resolve()
-print(current_path)
-
-# 找到根目录，这里假设项目的根目录为 'GoMate' 或 'GoMate_dev'
-project_root = current_path
-while project_root.name.lower() != 'trustrag' and project_root.name.lower() != 'trustrag_dev':
-    project_root = project_root.parent
-    # 如果到达根目录还没找到项目根目录，则可能路径有问题，防止死循环
-    if project_root == project_root.parent:
-        raise Exception("项目根目录未找到")
-
-# 在 Windows 中输出带反斜杠的路径
-project_root_str = str(project_root)
-print(f"项目根目录为: {project_root_str}")
-
-PROJECT_BASE = project_root_str
+# Root of the installed ``trustrag`` package (kept under its historical name).
+PROJECT_BASE = str(pathlib.Path(__file__).resolve().parents[2])
 all_codecs = [
     'utf-8', 'gb2312', 'gbk', 'utf_16', 'ascii', 'big5', 'big5hkscs',
     'cp037', 'cp273', 'cp424', 'cp437',
@@ -48,7 +33,7 @@ all_codecs = [
     'iso8859_14', 'iso8859_15', 'iso8859_16', 'johab', 'koi8_r', 'koi8_t', 'koi8_u',
     'kz1048', 'mac_cyrillic', 'mac_greek', 'mac_iceland', 'mac_latin2', 'mac_roman',
     'mac_turkish', 'ptcp154', 'shift_jis', 'shift_jis_2004', 'shift_jisx0213',
-    'utf_32', 'utf_32_be', 'utf_32_le''utf_16_be', 'utf_16_le', 'utf_7'
+    'utf_32', 'utf_32_be', 'utf_32_le', 'utf_16_be', 'utf_16_le', 'utf_7'
 ]
 
 
@@ -58,23 +43,12 @@ def contains_text(text):
 
 
 def get_project_base_directory(*args):
-    global PROJECT_BASE
-    if PROJECT_BASE is None:
-        PROJECT_BASE = os.path.abspath(
-            os.path.join(
-                os.path.dirname(os.path.realpath(__file__)),
-                os.pardir,
-                os.pardir,
-            )
-        )
-
     if args:
         return os.path.join(PROJECT_BASE, *args)
     return PROJECT_BASE
 
 
 def find_codec(blob):
-    global all_codecs
     for c in all_codecs:
         try:
             blob[:1024].decode(c)
@@ -158,7 +132,6 @@ def get_encoding(file: Union[str, bytes]) -> str:
         return tmp['encoding']
 
 # # https://stackoverflow.com/questions/76106366/how-to-use-tiktoken-in-offline-mode-computer
-# tiktoken_cache_dir = "/data/users/searchgpt/yq/GoMate/data/docs"
 # os.environ["TIKTOKEN_CACHE_DIR"] = tiktoken_cache_dir
 # encoder = tiktoken.get_encoding("cl100k_base")
 #

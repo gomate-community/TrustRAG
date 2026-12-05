@@ -14,8 +14,8 @@ import sys
 from dotenv import load_dotenv
 load_dotenv()
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
-sys.path.append('../../')
-sys.path.append('/home/yanqiang/code')
+# Make the repository root importable when started from api/rag.
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
 from apps.app import create_app
 from apps.config.app_config import AppConfig

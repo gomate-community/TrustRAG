@@ -29,12 +29,12 @@ def generate_chunks():
 if __name__ == '__main__':
 
     # test_path="H:/2024-Xfyun-RAG/data/test_question.csv"
-    # embedding_model_path="H:/pretrained_models/mteb/bge-m3"
-    # llm_model_path="H:/pretrained_models/llm/Qwen2-1.5B-Instruct"
+    # embedding_model_path="BAAI/bge-m3"
+    # llm_model_path="models/Qwen2-1.5B-Instruct"
 
-    test_path = "/data/users/searchgpt/yq/GoMate_dev/data/competitions/xunfei/test_question.csv"
-    embedding_model_path = "/data/users/searchgpt/pretrained_models/bge-large-zh-v1.5"
-    llm_model_path = "/data/users/searchgpt/pretrained_models/Qwen2-7B-Instruct"
+    test_path = "./data/competitions/xunfei/test_question.csv"
+    embedding_model_path = "BAAI/bge-large-zh-v1.5"
+    llm_model_path = "Qwen/Qwen2-7B-Instruct"
 
     with open(f'{PROJECT_BASE}/output/chunks.pkl', 'rb') as f:
         chunks = pickle.load(f)

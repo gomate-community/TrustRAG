@@ -4,11 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trustrag"
-version = "0.15.0"
-description = "Add your description here"
+dynamic = ["version", "dependencies", "optional-dependencies"]
+description = "RAG Framework within Reliable input, Trusted output"
 readme = "README.md"
-requires-python = ">=3.11.0"
-dynamic = ["dependencies"]
+requires-python = ">=3.11"
+authors = [{ name = "gomate-community", email = "yanqiang@ict.ac.cn" }]
+license = { text = "Apache-2.0" }
+
+[project.urls]
+Homepage = "https://github.com/gomate-community/TrustRAG"
 
 [tool.setuptools.dynamic]
+version = { attr = "trustrag.version.__version__" }
 dependencies = { file = ["requirements.txt"] }
+optional-dependencies.test = { file = ["requirements-test.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["trustrag", "trustrag.*"]
+
+[tool.setuptools.package-data]
+trustrag = ["modules/document/huqie.txt", "modules/citation/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: needs model downloads or GPUs",
+    "cron: needs network access",
+]

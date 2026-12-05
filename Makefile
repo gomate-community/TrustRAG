@@ -1,71 +1,42 @@
-# Usages:
-#
-# to install gomate dependencies:
-# $ make init
-#
-# to run all gomate tests, recommended for big PRs and new versions:
-# $	make test
-#
-# there are three kinds of tests:
-#
-# 1. "quick" tests
-# 	- run in seconds
-#   - include all unit tests without marks and all doctests
-#   - for rapid prototyping
-#   - CI run this for all PRs
-#
-# 2. "slow" tests
-#   - run in minutes
-#   - include all unit tests marked "slow"
-#   - CI run this for all PRs
-#
-# 3. "cron" tests
-#   - run in minutes
-#   - involves underministic behavoirs (e.g. network connection)
-#   - include all unit tests marked "cron"
-#   - CI run this on a daily basis
-#
-# to run quick tests, excluding time consuming tests and crons:
-# $ make quick
-#
-# to run slow tests, excluding normal tests and crons:
-# $ make slow
-#
-# to run crons:
-# $ make cron
-#
-# to run all tests:
-# $ make test
-#
-# to run CI push/PR tests:
-# $ make push
-#
-# to run docstring style check:
-# $ make flake
+# Usage:
+#   make init       install all runtime + dev dependencies (heavy: torch, parsers, vector DBs)
+#   make init-test  install only what the offline unit tests need
+#   make test       offline unit tests + lint for errors
+#   make slow       tests that need real models (see tests/test_models_slow.py)
+#   make flake      full style check
+#   make app        start the Gradio demo (configs/online.json)
+
+PYTHON ?= python3
+PKG = trustrag
+TEST_ARGS = -v --cov=$(PKG) --cov-report=term-missing -W ignore::DeprecationWarning
+LINT_TARGETS = $(PKG) app.py app_local_model.py app_paper.py tests
 
 init:
-	pip3 install -r requirements.txt
+	$(PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
 
-# TEST_ARGS = -v --full-trace -l --doctest-modules --doctest-continue-on-failure --cov gomate/ --cov-report term-missing --cov-report html --cov-config .coveragerc gomate/ tests/ -W ignore::DeprecationWarning
-TEST_ARGS = -v --full-trace -l --doctest-modules --doctest-continue-on-failure --cov gomate/ --cov-report term-missing --cov-report html --cov-config .coveragerc tests/ -W ignore::DeprecationWarning
-FLAKE_ARGS = ./gomate --exclude=__init__.py
+init-test:
+	$(PYTHON) -m pip install -r requirements-dev.txt
 
-test:
-	python3 -m pytest $(TEST_ARGS)
-	python3 -m flake8 $(FLAKE_ARGS)
-
-push:
-	pytest -m 'not cron' $(TEST_ARGS) ${ARGS}
-	flake8 $(FLAKE_ARGS)
+test: lint
+	$(PYTHON) -m pytest -m 'not slow and not cron' $(TEST_ARGS) ${ARGS}
 
 quick:
-	pytest -m 'not slow and not cron' $(TEST_ARGS) ${ARGS}
+	$(PYTHON) -m pytest -m 'not slow and not cron' -q ${ARGS}
 
 slow:
-	pytest -m 'slow and not cron' $(TEST_ARGS) ${ARGS}
+	$(PYTHON) -m pytest -m 'slow' -v ${ARGS}
 
 cron:
-	pytest -m 'cron' $(TEST_ARGS) ${ARGS}
+	$(PYTHON) -m pytest -m 'cron' -v ${ARGS}
+
+# Errors only (syntax errors, undefined names); `make flake` for full style.
+lint:
+	$(PYTHON) -m flake8 --select=E9,F63,F7,F82 $(LINT_TARGETS)
 
 flake:
-	flake8 $(FLAKE_ARGS) ${ARGS}
+	$(PYTHON) -m flake8 $(LINT_TARGETS) ${ARGS}
+
+app:
+	$(PYTHON) app.py
+
+.PHONY: init init-test test quick slow cron lint flake app

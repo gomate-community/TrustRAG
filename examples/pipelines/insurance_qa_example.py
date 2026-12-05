@@ -17,7 +17,7 @@ from trustrag.modules.retrieval.faiss_retriever import FaissRetriever
 from trustrag.modules.retrieval.faiss_retriever import FaissRetrieverConfig
 
 ## step1 build faiss index
-embedding_model_path = "/home/test/pretrained_models/bge-large-zh-v1.5"
+embedding_model_path = "BAAI/bge-large-zh-v1.5"
 embedding_model = SBertEmbeddingModel(embedding_model_path)
 tokenizer = AutoTokenizer.from_pretrained(embedding_model_path)
 retriever_config = FaissRetrieverConfig(

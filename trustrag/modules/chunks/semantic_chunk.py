@@ -222,6 +222,8 @@ class SemanticChunker(BaseChunker):
 
 # Now use the SemanticChunker with the example file
 if __name__ == "__main__":
+    import os
+
     # Load the text from the file
     with open('../../../data/docs/新浪新闻.txt', 'r', encoding='utf-8') as file:
         text = file.read()
@@ -229,7 +231,7 @@ if __name__ == "__main__":
     # Create the embedding generator
     # If you're using a local model like in your original code, specify the path
     embedding_generator = SentenceTransformerEmbedding(
-        model_name_or_path="G:/pretrained_models/mteb/bge-m3"  # Change to your model path if needed
+        model_name_or_path=os.getenv("TRUSTRAG_EMBEDDING_MODEL", "BAAI/bge-m3")
     )
 
 

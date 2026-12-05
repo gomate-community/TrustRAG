@@ -1,11 +1,11 @@
 import json
 import re
-from typing import List
+from typing import List, Optional
 
 import jieba
 import loguru
 
-from trustrag.modules.document.utils import PROJECT_BASE
+from trustrag.modules.citation.debug import dump_debug
 
 
 class LLMCitation:
@@ -174,7 +174,8 @@ class LLMCitation:
             selected_idx: List[int],
             markdown: bool = True,
             show_code=False,
-            selected_docs=List[dict]
+            selected_docs: Optional[List[dict]] = None,
+            debug_dir: Optional[str] = None,
     ):
         """
         """
@@ -187,17 +188,9 @@ class LLMCitation:
             "selected_docs": selected_docs
         }
 
-        # Save to JSON file
-        try:
-            output_file = "/home/yanqiang/code/citation_match_llm_res.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
-        except Exception as e:
-            output_file = "citation_match_llm_res.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                # loguru.logger.info(json_data)
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
-        loguru.logger.info(f"Parameters saved to {output_file}")
+        if selected_docs is None:
+            selected_docs = []
+        dump_debug("citation_match_llm.json", json_data, debug_dir)
         citation_result = self.extract_citations(response=response)
         parsed_result = citation_result["parsed_result"]
 
@@ -256,16 +249,15 @@ class LLMCitation:
         json_data['quote_list'] = quote_list
         # loguru.logger.info(response_result)
 
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(json_data, f, ensure_ascii=False, indent=4)
-        loguru.logger.info(f"Parameters saved to {output_file}")
+        dump_debug("citation_match_llm_res.json", json_data, debug_dir)
         return data
 
 
 if __name__ == '__main__':
+    import os
     mc = LLMCitation()
 
-    with open(f'{PROJECT_BASE}/modules/citation/citation_match_llm.json', 'r', encoding='utf-8') as f:
+    with open(os.path.join(os.path.dirname(__file__), 'citation_match_llm.json'), 'r', encoding='utf-8') as f:
         input_data = json.load(f)
     result = mc.ground_response(
         question=input_data["question"],

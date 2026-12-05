@@ -1,0 +1,25 @@
+{
+  "llm": {
+    "backend": "openai",
+    "model": "gpt-4o-mini",
+    "label": "GPT-4o mini",
+    "temperature": 0.3
+  },
+  "llm_profiles": {
+    "deepseek-r1": {
+      "label": "DeepSeek-R1 (SiliconFlow)",
+      "model": "deepseek-ai/DeepSeek-R1",
+      "base_url": "https://api.siliconflow.cn/v1",
+      "api_key": "${SILICONFLOW_API_KEY}"
+    }
+  },
+  "embedding": {
+    "backend": "openai",
+    "model": "text-embedding-3-large",
+    "batch_size": 32
+  },
+  "retrieval": {"top_k": 5, "chunk_size": 256},
+  "pipeline": {"use_rewriter": true, "use_judger": true, "use_citation": true},
+  "paths": {"docs_dir": "./data/docs", "index_dir": "./data/index/online"},
+  "app": {"host": "127.0.0.1", "port": 7860, "share": false}
+}

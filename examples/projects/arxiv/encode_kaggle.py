@@ -10,7 +10,7 @@ papers_df=papers_df[papers_df["categories"].str.contains("cs.")].reset_index(dro
 print(papers_df.shape)
 # Initialize the embedding model
 local_embedding_generator = SentenceTransformerEmbedding(
-    model_name_or_path="G:/pretrained_models/mteb/bge-m3",
+    model_name_or_path="BAAI/bge-m3",
     device="cuda"
 )
 print(local_embedding_generator.model)
@@ -19,7 +19,7 @@ print(local_embedding_generator.model)
 qdrant_engine = QdrantEngine(
     collection_name="arxiv_kaggle_abstract",
     embedding_generator=local_embedding_generator,
-    qdrant_client_params={"host": "192.168.1.5", "port": 6333},
+    qdrant_client_params={"host": "localhost", "port": 6333},
     vector_size=local_embedding_generator.embedding_size
 )
 def search_example():

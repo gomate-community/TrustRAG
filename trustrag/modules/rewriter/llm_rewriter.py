@@ -1,39 +1,55 @@
-from trustrag.modules.generator.chat import OpenAIChat
+import re
+from typing import List
 
-DEFAULT_SYSTEM_PROMPT='''你是一名搜索优化专家，擅长改写用户查询，使其更适合搜索引擎处理。'''
-DEFAULT_REWRITE_PROMPT='''
-请基于以下用户输入的问题，扩展出多个相关的搜索词组，确保：  
-1. 只扩展关键词，不改写为完整的问题句。  
-2. 生成 3-5 组相关的搜索关键词，覆盖不同的搜索角度。  
-3. 结合同义词、近义词、行业术语、相关概念，确保搜索范围更广。  
-4. 结果用中文分号（`;`）分隔，不包含多余的解释或符号。  
+from trustrag.modules.generator import ensure_llm
+from trustrag.modules.rewriter.base import BaseRewriter
+
+DEFAULT_SYSTEM_PROMPT = '''你是一名搜索优化专家，擅长改写用户查询，使其更适合搜索引擎处理。'''
+DEFAULT_REWRITE_PROMPT = '''
+请基于以下用户输入的问题，扩展出多个相关的搜索词组，确保：
+1. 只扩展关键词，不改写为完整的问题句。
+2. 生成 3-5 组相关的搜索关键词，覆盖不同的搜索角度。
+3. 结合同义词、近义词、行业术语、相关概念，确保搜索范围更广。
+4. 结果用中文分号（`;`）分隔，不包含多余的解释或符号。
 5.关键词之间的词语可以用空格隔开，显示有层次感
-**用户查询：**  
-"{query}"  
+**用户查询：**
+"{query}"
 
 **扩展后的关键词组：**
 '''
-class LLMRewriter():
-    def __init__(self,api_key=None,model_name="",base_url=None,system_prompt=DEFAULT_SYSTEM_PROMPT,rewrite_prompt=DEFAULT_REWRITE_PROMPT):
-        self.api_key = api_key
-        self.chat = OpenAIChat(key=api_key,model_name=model_name,base_url=base_url)
+
+_SEPARATORS = re.compile(r"[;；\n]+")
+
+
+class LLMRewriter(BaseRewriter):
+    """Expand a user query into several keyword groups with an LLM.
+
+    Pass a ready chat client as ``llm`` to share it with the rest of the
+    pipeline, or ``api_key`` / ``model_name`` / ``base_url`` to create one.
+    """
+
+    def __init__(self, api_key=None, model_name="", base_url=None, system_prompt=DEFAULT_SYSTEM_PROMPT,
+                 rewrite_prompt=DEFAULT_REWRITE_PROMPT, llm=None, temperature: float = 0.1):
+        self.chat = ensure_llm(llm, api_key=api_key, model_name=model_name, base_url=base_url)
         self.system_prompt = system_prompt
         self.rewrite_prompt = rewrite_prompt
-    def rewrite(self, query):
-        prompt=self.rewrite_prompt.format(query=query)
-        history = [
-            {"role": "user", "content": prompt}
-        ]
-        gen_conf = {
-            "temperature": 0.1,
-        }
-        # 调用 chat 方法进行对话
-        response, total_tokens = self.chat.chat(system= self.system_prompt, history=history, gen_conf=gen_conf)
+        self.temperature = temperature
+
+    def rewrite(self, query: str) -> str:
+        """Return the raw model output (keyword groups separated by ``;``)."""
+        history = [{"role": "user", "content": self.rewrite_prompt.format(query=query)}]
+        response, _ = self.chat.chat(system=self.system_prompt, history=history,
+                                     gen_conf={"temperature": self.temperature})
         return response
+
+    def rewrite_queries(self, query: str) -> List[str]:
+        """Return the keyword groups as a list (splits on ``;``, ``；`` and newlines)."""
+        response = self.rewrite(query)
+        if response.startswith("**ERROR**"):
+            return []
+        return [q.strip(" \t\"'`") for q in _SEPARATORS.split(response) if q.strip(" \t\"'`")]
 
 
 if __name__ == '__main__':
-    llm_rewriter = LLMRewriter(api_key='sk-gDbFoQAYz9pwqBsH0aPA1H8DN9s0B9F3vWNjjPcijRBFjk7f')
-    # response=llm_rewriter.rewrite(query="如何提高英语口语？")
-    response=llm_rewriter.rewrite(query="请总结伊朗总统罹难事件")
-    print(response)
+    # Uses OPENAI_API_KEY / OPENAI_BASE_URL from the environment.
+    print(LLMRewriter(model_name="gpt-4o-mini").rewrite_queries("请总结伊朗总统罹难事件"))
