@@ -12,8 +12,15 @@
 import re
 from typing import List, Union
 
-from langchain_community.document_loaders import UnstructuredMarkdownLoader
-from langchain_core.documents.base import Document
+try:
+    from langchain_core.documents.base import Document
+except ImportError:  # pragma: no cover - langchain is optional for this parser
+    from dataclasses import dataclass, field
+
+    @dataclass
+    class Document:  # minimal stand-in with the attributes this module uses
+        page_content: str
+        metadata: dict = field(default_factory=dict)
 
 from trustrag.modules.document.utils import get_encoding
 
@@ -45,6 +52,7 @@ class MarkdownParser:
             content = fnm.decode(encoding, errors="ignore")
             documents = self.parse_markdown_to_documents(content)
         else:
+            from langchain_community.document_loaders import UnstructuredMarkdownLoader
             loader = UnstructuredMarkdownLoader(fnm, mode="elements")
             documents = loader.load()
         paragraphs, merged_data = self.merge_header_contents(documents)

@@ -4,7 +4,7 @@ from random import randrange
 
 
 def extract(row: dict,
-            api_base: str = "http://10.208.62.156:6200/api/file/_extract",
+            api_base: str = "http://localhost:6200/api/file/_extract",
             name_key: str = "name",
             data_key: str = "data",
             md_key: str = 'md',
@@ -62,5 +62,5 @@ def extract(row: dict,
 
 if __name__ == '__main__':
     content = extract({"data": "../../../data/paper/16400599.pdf", "name": "16400599.pdf"},
-                      api_base="http://10.208.62.156:6201/api/file/_extract")
+                      api_base="http://localhost:6201/api/file/_extract")
     print(content)

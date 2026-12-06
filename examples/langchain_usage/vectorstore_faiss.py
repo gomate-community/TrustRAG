@@ -22,7 +22,7 @@ documents = [
         page_content='医生办公室',
     )
 ]
-embedding_path = r'H:\pretrained_models\bert\english\paraphrase-multilingual-mpnet-base-v2'
+embedding_path = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"
 embedding_model = HuggingFaceEmbeddings(model_name=embedding_path)
 db = FAISS.from_documents(documents, embedding=embedding_model)
 # 保存索引以及文档、向量

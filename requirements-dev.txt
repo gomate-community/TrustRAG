@@ -1,0 +1,6 @@
+# Tools for tests and linting; the unit tests themselves need only requirements-test.txt.
+-r requirements-test.txt
+coverage
+flake8
+flake8-docstrings
+pydocstyle

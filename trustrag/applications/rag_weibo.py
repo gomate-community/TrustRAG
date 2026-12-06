@@ -74,15 +74,15 @@ class WeiboRagApplication():
 # if __name__ == '__main__':
 #     # 修改成自己的配置！！！
 #     app_config = ApplicationConfig()
-#     app_config.llm_model_path = "H:/pretrained_models/llm/glm-4-9b-chat"
+#     app_config.llm_model_path = "/path/to/glm-4-9b-chat"
 #
 #     retriever_config = DenseRetrieverConfig(
-#         model_name_or_path="H:/pretrained_models/mteb/bge-large-zh-v1.5",
+#         model_name_or_path="BAAI/bge-large-zh-v1.5",
 #         dim=1024,
 #         index_path=os.path.join(PROJECT_BASE, 'output/weibo_dense')
 #     )
 #     rerank_config = BgeRerankerConfig(
-#         model_name_or_path="H:/pretrained_models/mteb/bge-reranker-large"
+#         model_name_or_path="BAAI/bge-reranker-large"
 #     )
 #
 #     app_config.retriever_config = retriever_config

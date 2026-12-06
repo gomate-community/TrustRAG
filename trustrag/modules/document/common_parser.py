@@ -1,49 +1,49 @@
+"""Dispatch a file to the right parser based on its extension.
+
+Parsers are imported on first use, so a missing optional dependency (e.g.
+PyMuPDF for PDFs) only matters for the file types that need it.
+"""
+import importlib
+import os
 import re
+from typing import Dict, List, Tuple
 
-import loguru
+from loguru import logger
 
-from trustrag.modules.document.chunk import TextChunker
-from trustrag.modules.document.docx_parser import DocxParser
-from trustrag.modules.document.excel_parser import ExcelParser
-from trustrag.modules.document.html_parser import HtmlParser
-from trustrag.modules.document.pdf_parser_fast import PdfSimParser
-from trustrag.modules.document.ppt_parser import PptParser
-from trustrag.modules.document.txt_parser import TextParser
-from trustrag.modules.document.markdown_parser import MarkdownParser
+# (extension regex, module, class)
+PARSERS: List[Tuple[str, str, str]] = [
+    (r"\.docx?$", "trustrag.modules.document.docx_parser", "DocxParser"),
+    (r"\.pdf$", "trustrag.modules.document.pdf_parser_fast", "PdfSimParser"),
+    (r"\.xlsx?$", "trustrag.modules.document.excel_parser", "ExcelParser"),
+    (r"\.pptx$", "trustrag.modules.document.ppt_parser", "PptParser"),
+    (r"\.(txt|py|js|java|c|cpp|h|php|go|ts|sh|cs|kt)$", "trustrag.modules.document.txt_parser", "TextParser"),
+    (r"\.(htm|html)$", "trustrag.modules.document.html_parser", "HtmlParser"),
+    (r"\.(md|markdown)$", "trustrag.modules.document.markdown_parser", "MarkdownParser"),
+]
 
-class CommonParser():
+
+class CommonParser:
     def __init__(self):
-        self.tc = TextChunker()
+        self._cache: Dict[str, object] = {}
 
-    def parse(self, file_path):
-        # 读取文件内容
-        filename = file_path
+    @staticmethod
+    def supported(file_path: str) -> bool:
+        return any(re.search(p, file_path, re.IGNORECASE) for p, _, _ in PARSERS)
+
+    def get_parser(self, file_path: str):
+        for pattern, module, cls in PARSERS:
+            if re.search(pattern, file_path, re.IGNORECASE):
+                key = f"{module}.{cls}"
+                if key not in self._cache:
+                    self._cache[key] = getattr(importlib.import_module(module), cls)()
+                return self._cache[key]
+        raise NotImplementedError(
+            f"File type of {os.path.basename(file_path)!r} is not supported yet "
+            f"(supported: pdf, docx, xlsx, pptx, txt, html, md)")
+
+    def parse(self, file_path: str):
+        parser = self.get_parser(file_path)
+        logger.info(f"Parsing {file_path} with {type(parser).__name__}")
         with open(file_path, 'rb') as f:
             content = f.read()
-        # bytes_io = BytesIO(content)
-        # 检测文件类型
-        # mime = magic.Magic(mime=True)
-        # file_type = mime.from_buffer(content)
-        # loguru.logger.info(filename, file_type, mime)
-        loguru.logger.info(filename)
-        if re.search(r"\.docx$", filename, re.IGNORECASE):
-            parser = DocxParser()
-        elif re.search(r"\.pdf$", filename, re.IGNORECASE):
-            parser = PdfSimParser()
-        elif re.search(r"\.xlsx?$", filename, re.IGNORECASE):
-            parser = ExcelParser()
-        elif re.search(r"\.pptx$", filename, re.IGNORECASE):
-            parser = PptParser()
-        elif re.search(r"\.(txt|py|js|java|c|cpp|h|php|go|ts|sh|cs|kt)$", filename, re.IGNORECASE):
-            parser = TextParser()
-        elif re.search(r"\.(htm|html)$", filename, re.IGNORECASE):
-            parser = HtmlParser()
-        elif re.search(r"\.doc$", filename, re.IGNORECASE):
-            parser = DocxParser()
-        elif re.search(r"\.md$", filename, re.IGNORECASE):
-            parser = MarkdownParser()
-        else:
-            raise NotImplementedError(
-                "file type not supported yet(pdf, xlsx, doc, docx, txt supported)")
-        contents = parser.parse(content)
-        return contents
+        return parser.parse(content)

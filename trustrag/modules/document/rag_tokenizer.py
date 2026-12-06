@@ -17,6 +17,7 @@ import string
 import sys
 
 import datrie
+from loguru import logger
 from hanziconv import HanziConv
 from nltk import word_tokenize
 from nltk.stem import PorterStemmer, WordNetLemmatizer
@@ -28,8 +29,6 @@ _get_module_path = lambda path: os.path.normpath(os.path.join(os.getcwd(),
 DEFAULT_IDF = _get_module_path("huqie.txt")
 DEFAULT_IDF_TRIE = _get_module_path("huqie.txt.trie")
 
-print("RAG Vocab:", DEFAULT_IDF)
-print("RAG Trie:", DEFAULT_IDF_TRIE)
 
 
 class RagTokenizer:
@@ -40,7 +39,7 @@ class RagTokenizer:
         return str(("DD" + (line[::-1].lower())).encode("utf-8", 'ignore'))[2:-1]
 
     def loadDict_(self, fnm):
-        print("[HUQIE]:Build trie", fnm, file=sys.stderr)
+        logger.info(f"[HUQIE] Building trie from {fnm}")
         try:
             of = open(fnm, "r", encoding='utf-8')
             while True:
@@ -54,10 +53,14 @@ class RagTokenizer:
                 if k not in self.trie_ or self.trie_[k][0] < F:
                     self.trie_[self.key_(line[0])] = (F, line[2])
                 self.trie_[self.rkey_(line[0])] = 1
-            self.trie_.save(fnm + ".trie")
             of.close()
         except Exception as e:
-            print("[HUQIE]:Faild to build trie, ", fnm, e, file=sys.stderr)
+            logger.error(f"[HUQIE] Failed to build trie from {fnm}: {e}")
+            return
+        try:
+            self.trie_.save(fnm + ".trie")
+        except OSError as e:  # e.g. read-only site-packages
+            logger.warning(f"[HUQIE] Could not cache trie next to {fnm}: {e}")
 
     def __init__(self, debug=False):
         self.DEBUG = debug
@@ -76,7 +79,7 @@ class RagTokenizer:
             self.trie_ = datrie.Trie.load(DEFAULT_IDF_TRIE)
             return
         except Exception as e:
-            print("[HUQIE]:Build default trie", file=sys.stderr)
+            logger.info("[HUQIE] Default trie not found, building it")
             self.trie_ = datrie.Trie(string.printable)
 
         self.loadDict_(DEFAULT_IDF)

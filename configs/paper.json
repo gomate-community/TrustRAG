@@ -1,0 +1,21 @@
+{
+  "llm": {
+    "backend": "openai",
+    "model": "gpt-4o-mini",
+    "label": "GPT-4o mini"
+  },
+  "embedding": {
+    "backend": "flag_model",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "batch_size": 32
+  },
+  "reranker": {
+    "enabled": true,
+    "backend": "bge",
+    "model": "BAAI/bge-reranker-large"
+  },
+  "retrieval": {"top_k": 5, "chunk_size": 256},
+  "pipeline": {"use_rewriter": true, "use_judger": true, "use_citation": false},
+  "paths": {"docs_dir": "./data/docs", "index_dir": "./data/index/paper"},
+  "app": {"title": "TrustRAG Paper Studio", "host": "127.0.0.1", "port": 7860, "share": false}
+}

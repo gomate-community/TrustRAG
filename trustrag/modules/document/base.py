@@ -11,7 +11,10 @@ import typing
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from typing import Optional
-from langchain.docstore.document import Document
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from langchain_core.documents import Document
 
 
 class BaseParser(ABC):
@@ -30,7 +33,7 @@ class BaseParser(ABC):
         metadata: Optional[dict],
         *args,
         **kwargs,
-    ) -> typing.List[Document]:
+    ) -> "typing.List[Document]":
         """
         Abstract method. This should asynchronously read a file and return its content in chunks.
 

@@ -7,10 +7,10 @@ from minio.deleteobjects import DeleteObject
 from tqdm import trange
 
 class MinioConfig():
-    endpoint = '127.0.0.1:9001'
-    access_key = 'minioadmin'
-    secret_key = 'minioadmin'
-    secure = False
+    endpoint = os.getenv('TRUSTRAG_MINIO_ENDPOINT', '127.0.0.1:9000')
+    access_key = os.getenv('TRUSTRAG_MINIO_ACCESS_KEY', 'minioadmin')
+    secret_key = os.getenv('TRUSTRAG_MINIO_SECRET_KEY', 'minioadmin')
+    secure = os.getenv('TRUSTRAG_MINIO_SECURE', 'false').lower() in ('1', 'true', 'yes')
 
 
 class Bucket(object):

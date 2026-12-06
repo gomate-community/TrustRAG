@@ -7,25 +7,31 @@ on:
     branches: [ "main" ]
 
 jobs:
-  build:
-
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
-    - name: Setup Python version
-      uses: actions/setup-python@v1
+    - name: Set up Python
+      uses: actions/setup-python@v5
       with:
-        python-version: 3.12.11
-        
-    - name: Install requirements
-      run: make init
+        python-version: ${{ matrix.python-version }}
+        cache: pip
+        cache-dependency-path: requirements-test.txt
 
-    - name: Run check
+    - name: Install test requirements
+      run: make init-test
+
+    - name: Lint and test
       run: make test
 
     - name: Upload coverage reports to Codecov
-      uses: codecov/codecov-action@v3
+      if: matrix.python-version == '3.12'
+      uses: codecov/codecov-action@v4
+      continue-on-error: true
       env:
         CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
