@@ -554,32 +554,39 @@ class RagApplication():
 
 ### 🌐体验RAG效果
 
-可以配置本地模型路径
+代码中不再写死任何机器相关的配置：模型、服务地址、密钥和路径都来自配置文件与环境变量。
+优先级为 **默认值 → 配置文件 → `TRUSTRAG_<SECTION>_<FIELD>` 环境变量**，配置文件中可以用 `${ENV_VAR}` 引用密钥。
 
-```text
-# 修改成自己的配置！！！
-app_config = ApplicationConfig()
-app_config.docs_path = "./docs/"
-app_config.llm_model_path = "/data/users/searchgpt/pretrained_models/chatglm3-6b/"
+启用查询改写时，`pipeline.rewrite_history_turns` 控制检索改写最多参考最近几轮问答，每轮包含一问一答。默认值为 3，设为 0 时仅用当前问题改写。也可以通过环境变量 `TRUSTRAG_PIPELINE_REWRITE_HISTORY_TURNS` 覆盖。
 
-retriever_config = DenseRetrieverConfig(
-    model_name_or_path="/data/users/searchgpt/pretrained_models/bge-large-zh-v1.5",
-    dim=1024,
-    index_dir='/data/users/searchgpt/yq/TrustRAG/examples/retrievers/dense_cache'
-)
-rerank_config = BgeRerankerConfig(
-    model_name_or_path="/data/users/searchgpt/pretrained_models/bge-reranker-large"
-)
-
-app_config.retriever_config = retriever_config
-app_config.rerank_config = rerank_config
-application = RagApplication(app_config)
-application.init_vector_store()
-```
+| 配置文件 | LLM | 向量模型 | 重排模型 | 启动方式 |
+|---|---|---|---|---|
+| [configs/online.json](configs/online.json) | OpenAI 兼容接口 | OpenAI 兼容接口 | – | `python app.py` |
+| [configs/local.json](configs/local.json) | 本地 `transformers` 模型 | sentence-transformers | BGE | `python app_local_model.py` |
+| [configs/paper.json](configs/paper.json) | OpenAI 兼容接口 | BGE (FlagEmbedding) | BGE | `python app_paper.py` |
 
 ```shell
-python app.py
+cp .env.example .env          # 填写 OPENAI_API_KEY 等
+export OPENAI_API_KEY=sk-...  # 或 TRUSTRAG_LLM_API_KEY / TRUSTRAG_LLM_BASE_URL
+python app.py                 # 可选 --config my.json --port 8080 --share --rebuild-index
+
+# 本地模型：通过环境变量指定模型目录
+TRUSTRAG_LLM_MODEL=/models/Qwen3-4B TRUSTRAG_EMBEDDING_MODEL=/models/bge-large-zh-v1.5 \
+TRUSTRAG_RERANKER_MODEL=/models/bge-reranker-large python app_local_model.py
 ```
+
+在代码中使用同一套配置：
+
+```python
+from trustrag.config import load_settings
+from trustrag.applications import RagApplication
+
+app = RagApplication(load_settings("configs/online.json"))
+app.load_or_build_vector_store()          # 有索引则加载，否则根据 paths.docs_dir 构建
+answer, history, contents, rewritten = app.chat("TrustRAG 是什么？")
+```
+
+也可以直接注入任意组件（`RagApplication(settings, llm=..., retriever=..., reranker=None)`），旧的 `ApplicationConfig` 写法仍然兼容。
 
 浏览器访问：[127.0.0.1:7860](127.0.0.1:7860)
 

@@ -42,7 +42,7 @@ load_dotenv()
 #     print(f"{key} = {value}")
 client = OpenAI(
     # 替换为您需要调用的模型服务Base Url
-    base_url="http://10.208.61.1:32004/api/v1/1504_gomall_qwen3/Qwen3-30B-A3B-Instruct-2507/",
+    base_url="http://localhost:32004/api/v1/1504_gomall_qwen3/Qwen3-30B-A3B-Instruct-2507/",
     # 环境变量中配置您的API Key
     api_key=""
 )

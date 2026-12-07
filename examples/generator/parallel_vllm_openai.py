@@ -4,7 +4,7 @@ from openai import AsyncOpenAI
 
 # 初始化 OpenAI 客户端，指向你的本地模型部署地址
 client = AsyncOpenAI(
-    base_url="http://192.168.30.10:8001/v1",
+    base_url="http://localhost:8001/v1",
     api_key="NULL"  # 本地部署可用任意字符串
 )
 

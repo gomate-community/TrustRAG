@@ -82,7 +82,9 @@ class ExcelParser:
 
 
 if __name__ == "__main__":
+    import sys
+
     psr = ExcelParser()
-    contents=psr.parse('/data/users/searchgpt/yq/GoMate_dev/data/docs/dev.xlsx')
+    contents=psr.parse(sys.argv[1])
     print(len(contents))
     print(contents[0])

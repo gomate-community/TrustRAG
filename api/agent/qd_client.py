@@ -1,3 +1,4 @@
+import os
 import sys
 
 import httpx
@@ -156,8 +157,8 @@ class CustomServerEmbedding(EmbeddingGenerator):
 
     def __init__(
             self,
-            api_url: str = "http://10.208.63.29:6008/v1/embeddings",
-            api_key: str = "sk-aaabbbcccdddeeefffggghhhiiijjjkkk",
+            api_url: str = os.getenv("EMBEDDING_API_URL", "http://localhost:6008/v1/embeddings"),
+            api_key: str = os.getenv("EMBEDDING_API_KEY", ""),
             model_name: str = "bge-large-en-v1.5",
             timeout: int = 30,
             embedding_size=1024,
@@ -277,11 +278,11 @@ class QdrantSearchClient:
             raise ValueError("embedding_model_path must be provided in config")
 
         self.embedding_generator = CustomServerEmbedding(
-            api_url= "http://10.208.63.29:6008/v1/embeddings",
-            api_key= "sk-aaabbbcccdddeeefffggghhhiiijjjkkk",
-            model_name= "bge-large-en-v1.5",
-            timeout= 30,
-            embedding_size=1024
+            api_url=qdrant_config.get("embedding_api_url") or os.getenv("EMBEDDING_API_URL", "http://localhost:6008/v1/embeddings"),
+            api_key=qdrant_config.get("embedding_api_key") or os.getenv("EMBEDDING_API_KEY", ""),
+            model_name=qdrant_config.get("embedding_model_name", "bge-large-en-v1.5"),
+            timeout=30,
+            embedding_size=qdrant_config.get("embedding_size", 1024)
         )
 
         # Initialize Qdrant engine

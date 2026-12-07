@@ -22,7 +22,7 @@
 
 ### 配置 SiliconFlow API
 
-在 `.env` 文件（或 `config_online.json`）中添加以下配置：
+在 `.env` 文件（或 `configs/online.json`）中添加以下配置：
 
 ```bash
 # SiliconFlow (DeepSeek-R1)

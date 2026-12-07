@@ -4,7 +4,7 @@ import time
 import json
 
 # 模型 API 端点
-API_URL = "http://192.168.30.10:8001/v1/chat/completions"
+API_URL = "http://localhost:8001/v1/chat/completions"
 
 # 请求头部
 HEADERS = {

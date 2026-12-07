@@ -1,11 +1,10 @@
 import json
 import re
-from typing import List
+from typing import List, Optional
 
 import jieba
-import loguru
 
-from trustrag.modules.document.utils import PROJECT_BASE
+from trustrag.modules.citation.debug import dump_debug
 
 
 class SourceCitation:
@@ -215,7 +214,8 @@ class SourceCitation:
             selected_idx: List[int],
             markdown: bool = True,
             show_code=False,
-            selected_docs=List[dict]
+            selected_docs: Optional[List[dict]] = None,
+            debug_dir: Optional[str] = None,
     ):
         # Create JSON object
         json_data = {
@@ -226,14 +226,9 @@ class SourceCitation:
             "selected_docs": selected_docs,
         }
         raw_response = response
-        try:
-            output_file = "/home/yanqiang/code/citation.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
-        except:
-            output_file = "citation.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
+        if selected_docs is None:
+            selected_docs = []
+        dump_debug("citation.json", json_data, debug_dir)
         response = self.load_response_json(response)
         contents = [content for content in response['contents'] if 'title' in content and 'content' in content]
 
@@ -371,18 +366,15 @@ class SourceCitation:
         # Save to JSON file
         json_data['result'] = result
         json_data['quote_list'] = quote_list
-        output_file = "citation_res.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(json_data, f, ensure_ascii=False, indent=4)
-        loguru.logger.info(f"Parameters saved to {output_file}")
-        # print(data)
+        dump_debug("citation_res.json", json_data, debug_dir)
         return data
 
 
 if __name__ == '__main__':
+    import sys
     mc = SourceCitation()
 
-    with open(f'{PROJECT_BASE}/data/docs/citations_samples/完全内容重复3.json', 'r', encoding='utf-8') as f:
+    with open(sys.argv[1], 'r', encoding='utf-8') as f:
         input_data = json.load(f)
     # print(input_data)
     result = mc.ground_response(

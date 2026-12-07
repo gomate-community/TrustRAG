@@ -1,6 +1,6 @@
 from trustrag.modules.vector.embedding import SentenceTransformerEmbedding
 
-embedding_generator = SentenceTransformerEmbedding(model_name_or_path="G:/pretrained_models/mteb/bge-m3")
+embedding_generator = SentenceTransformerEmbedding(model_name_or_path="BAAI/bge-m3")
 
 text = "今天天气真好"
 

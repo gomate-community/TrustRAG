@@ -89,7 +89,7 @@ print(sentences)
 from sklearn.metrics.pairwise import cosine_similarity
 from sentence_transformers import SentenceTransformer
 
-model = SentenceTransformer(model_name_or_path='G:/pretrained_models/mteb/bge-m3')
+model = SentenceTransformer(model_name_or_path="BAAI/bge-m3")
 embeddings = model.encode([x['combined_sentence'] for x in sentences])
 print(embeddings)
 for i, sentence in enumerate(sentences):

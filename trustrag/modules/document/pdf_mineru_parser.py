@@ -296,12 +296,14 @@ class MineruParser:
 
 
 if __name__ == '__main__':
+    import sys
+
     # 初始化解析器，支持中文和英文
     parser = MineruParser(lang=['ch', 'en'], parse_method='auto')
 
     # 处理单个PDF（使用中文）
     result = parser.process_single_pdf(
-        pdf_path=r"G:\BaiduNetdiskDownload\Downloader\downloads\pdfs\1806.06034.pdf",
+        pdf_path=sys.argv[1],
         output_dir="../output/document",
         generate_visualizations=True,
         target_lang='ch'

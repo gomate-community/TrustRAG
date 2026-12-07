@@ -10,7 +10,7 @@
 import sys
 import gc
 sys.path.append('.')
-sys.path.append('/home/test/codes/GoMate')
+sys.path.append('./')
 import datasets
 from langchain_core.documents import Document
 from tqdm import tqdm
@@ -21,7 +21,7 @@ from trustrag.modules.retrieval.faiss_retriever import FaissRetriever, FaissRetr
 
 
 def process_batch(batch, batch_index):
-    embedding_model_path = "/home/test/pretrained_models/mpnet-base"
+    embedding_model_path = "models/mpnet-base"
     embedding_model = TextEmbedding(embedding_model_path, batch_size=256)
     retriever_config = FaissRetrieverConfig(
         embedding_model=embedding_model,
@@ -52,7 +52,7 @@ if __name__ == '__main__':
     build=False
     if build:
 
-        dataset_path = '/home/test/codes/GoMate/data/docs/wikipedia-nq-corpus'
+        dataset_path = './data/docs/wikipedia-nq-corpus'
         wikipedia_dataset = datasets.load_from_disk(dataset_path)
         print(len(wikipedia_dataset['train']))
 
@@ -68,19 +68,19 @@ if __name__ == '__main__':
 
     merge=False
     if merge:
-        embedding_model_path = "/home/test/pretrained_models/mpnet-base"
+        embedding_model_path = "models/mpnet-base"
         embedding_model = TextEmbedding(embedding_model_path, batch_size=256)
-        db = FAISS.load_local('/home/test/codes/GoMate/wikipedia_index_0', embeddings=embedding_model, index_name='index',allow_dangerous_deserialization=True)
+        db = FAISS.load_local('./wikipedia_index_0', embeddings=embedding_model, index_name='index',allow_dangerous_deserialization=True)
         for i in tqdm(range(2,11)):
-            db_new = FAISS.load_local(f'/home/test/codes/GoMate/wikipedia_index_{i}', embeddings=embedding_model,
+            db_new = FAISS.load_local(f'./wikipedia_index_{i}', embeddings=embedding_model,
                                   index_name='index', allow_dangerous_deserialization=True)
 
             db.merge_from(db_new)
-        db.save_local('/home/test/codes/GoMate/wikipedia_index')
+        db.save_local('./wikipedia_index')
 
 
-    embedding_model_path = "/home/test/pretrained_models/mpnet-base"
+    embedding_model_path = "models/mpnet-base"
     embedding_model = TextEmbedding(embedding_model_path, batch_size=256)
-    db = FAISS.load_local('/home/test/codes/GoMate/wikipedia_index', embeddings=embedding_model, index_name='index',allow_dangerous_deserialization=True)
+    db = FAISS.load_local('./wikipedia_index', embeddings=embedding_model, index_name='index',allow_dangerous_deserialization=True)
     docs = db.similarity_search_with_score('Iphone')
     print(docs)

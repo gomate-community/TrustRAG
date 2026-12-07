@@ -1,11 +1,10 @@
 import json
-from typing import List
+from typing import List, Optional
 
 import jieba
-import loguru
 import re
 
-from trustrag.modules.document.utils import PROJECT_BASE
+from trustrag.modules.citation.debug import dump_debug
 
 
 class MatchCitation:
@@ -76,7 +75,8 @@ class MatchCitation:
             selected_idx: List[int],
             markdown: bool = True,
             show_code=False,
-            selected_docs=List[dict]
+            selected_docs: Optional[List[dict]] = None,
+            debug_dir: Optional[str] = None,
     ):
         """
         """
@@ -88,18 +88,9 @@ class MatchCitation:
             "selected_idx": selected_idx,
             "selected_docs": selected_docs
         }
-        # Save to JSON file
-        try:
-            output_file = "/home/yanqiang/code/citation_match.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
-        except Exception as e:
-            print(json_data)
-            output_file = "citation_match.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                loguru.logger.info(json_data)
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
-        loguru.logger.info(f"Parameters saved to {output_file}")
+        if selected_docs is None:
+            selected_docs = []
+        dump_debug("citation_match.json", json_data, debug_dir)
         sentences = self.cut(response)
         # print(sentences)
         contents = [{"content": sentence} for sentence in sentences]
@@ -261,12 +252,7 @@ class MatchCitation:
         # Save to JSON file
         json_data['result'] = ''.join(final_response)
         json_data['quote_list'] = quote_list
-        output_file = "citation_match_res.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(json_data, f, ensure_ascii=False, indent=4)
-
-        loguru.logger.info(f"Parameters saved to {output_file}")
-        # print(json_data)
+        dump_debug("citation_match_res.json", json_data, debug_dir)
         return data
 
     def find_citations(self, response: str = None):
@@ -326,9 +312,10 @@ class MatchCitation:
 
 
 if __name__ == '__main__':
+    import os
     mc = MatchCitation()
 
-    with open(f'{PROJECT_BASE}/modules/citation/citation_match.json', 'r', encoding='utf-8') as f:
+    with open(os.path.join(os.path.dirname(__file__), 'citation_match.json'), 'r', encoding='utf-8') as f:
         input_data = json.load(f)
     result = mc.ground_response(
         question=input_data["question"],
