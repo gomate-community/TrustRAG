@@ -78,10 +78,11 @@ async def generate_completion(
 
     except Exception as e:
         logger.error(f"Error generating completion: {str(e)}")
+        error_message = str(e)  # `e` is cleared when the except block ends
         if stream:
             # Return an empty generator for streaming
             async def error_generator():
-                yield f"Error: {str(e)}"
+                yield f"Error: {error_message}"
 
             return error_generator()
         else:

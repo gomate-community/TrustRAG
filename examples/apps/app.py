@@ -33,7 +33,7 @@ retriever_config = DenseRetrieverConfig(
     api_key = "embedding_api_key"
 )
 # rerank_config = BgeRerankerConfig(
-#     model_name_or_path="/data/users/searchgpt/pretrained_models/bge-reranker-large"
+#     model_name_or_path="BAAI/bge-reranker-large"
 # )
 
 app_config.retriever_config = retriever_config

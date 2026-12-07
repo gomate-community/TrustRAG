@@ -1,197 +1,216 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 _*-
 """
-@author:quincy qiang
-@license: Apache Licence
-@file: chat.py
-@time: 2024/06/13
-@contact: yanqiangmiffy@gamil.com
-@software: PyCharm
-@description: coding..
-"""
-from abc import ABC
-from openai import OpenAI
-import openai
-import re
-from langdetect import detect
+OpenAI-compatible chat clients.
 
-def is_english(texts):
+Every class here shares one interface::
+
+    answer, total_tokens = llm.chat(system, history, gen_conf)
+    for piece in llm.chat_streamly(system, history, gen_conf): ...
+
+``history`` is a list of ``{"role": ..., "content": ...}`` messages and is never
+modified. Credentials default to ``OPENAI_API_KEY`` / ``OPENAI_BASE_URL``.
+"""
+import os
+from typing import Dict, Iterator, List, Optional, Tuple
+
+import openai
+from loguru import logger
+from openai import OpenAI
+
+TRUNCATED_EN = "...\nFor the content length reason, it stopped, continue?"
+TRUNCATED_ZH = "······\n由于长度的原因，回答被截断了，要继续吗？"
+
+
+def is_english(texts) -> bool:
     try:
-        # 检测文本的语言
-        return detect(str(texts[0])) == 'en'
-    except:
+        from langdetect import detect
+        return detect(str(texts[0])) == "en"
+    except Exception:
         return False
 
-class Base(ABC):
-    def __init__(self, key, model_name, base_url):
-        self.client = OpenAI(api_key=key, base_url=base_url)
-        self.model_name = model_name
 
-    def chat(self, system, history, gen_conf={}):
-        if system:
-            history.insert(0, {"role": "system", "content": system})
-        try:
-            response = self.client.chat.completions.create(
-                model=self.model_name,
-                messages=history,
-                **gen_conf)
-            ans = response.choices[0].message.content.strip()
-            if response.choices[0].finish_reason == "length":
-                ans += "...\nFor the content length reason, it stopped, continue?" if is_english(
-                    [ans]) else "······\n由于长度的原因，回答被截断了，要继续吗？"
-            return ans, response.usage.total_tokens
-        except openai.APIError as e:
-            return "**ERROR**: " + str(e), 0
-
-    def chat_streamly(self, system, history, gen_conf):
-        if system:
-            history.insert(0, {"role": "system", "content": system})
-        ans = ""
-        total_tokens = 0
-        try:
-            response = self.client.chat.completions.create(
-                model=self.model_name,
-                messages=history,
-                stream=True,
-                **gen_conf)
-            for resp in response:
-                if not resp.choices or not resp.choices[0].delta.content:continue
-                # ans += resp.choices[0].delta.content
-                ans= resp.choices[0].delta.content
-                total_tokens += 1
-                if resp.choices[0].finish_reason == "length":
-                    ans += "...\nFor the content length reason, it stopped, continue?" if is_english(
-                        [ans]) else "······\n由于长度的原因，回答被截断了，要继续吗？"
-                yield ans
-
-        except openai.APIError as e:
-            yield ans + "\n**ERROR**: " + str(e)
-
-        yield total_tokens
+def _truncation_notice(text: str) -> str:
+    return TRUNCATED_EN if is_english([text]) else TRUNCATED_ZH
 
 
+class Base:
+    """Chat client for any OpenAI-compatible endpoint."""
 
-class OpenAIChat(Base):
-    def __init__(self, key, model_name="gpt-4o", base_url="https://www.dmxapi.com/v1"):
-        if not base_url: base_url="https://www.dmxapi.com/v1"
-        super().__init__(key, model_name, base_url)
-
-
-class AtlasCloudChat(Base):
-    """OpenAI-compatible chat client for Atlas Cloud."""
+    default_model: str = "gpt-4o-mini"
+    default_base_url: Optional[str] = None
+    api_key_env: Optional[str] = None
 
     def __init__(
             self,
-            key,
-            model_name="openai/gpt-4.1-mini",
-            base_url="https://api.atlascloud.ai/v1"):
-        if not base_url:
-            base_url = "https://api.atlascloud.ai/v1"
-        super().__init__(key, model_name, base_url)
+            key: Optional[str] = None,
+            model_name: Optional[str] = None,
+            base_url: Optional[str] = None,
+            timeout: float = 120.0,
+            max_retries: int = 2,
+            client: Optional[OpenAI] = None,
+    ):
+        self.model_name = model_name or self.default_model
+        self.base_url = base_url or self.default_base_url or os.getenv("OPENAI_BASE_URL") or None
+        api_key = key or (os.getenv(self.api_key_env) if self.api_key_env else None) or os.getenv("OPENAI_API_KEY")
+        # The OpenAI SDK refuses to start without a key; local servers (vLLM,
+        # Xinference, Ollama) accept any placeholder.
+        self.client = client or OpenAI(
+            api_key=api_key or "EMPTY",
+            base_url=self.base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+
+    @classmethod
+    def from_settings(cls, settings) -> "Base":
+        """Build a client from :class:`trustrag.config.LLMSettings`."""
+        return cls(
+            key=settings.api_key,
+            model_name=settings.model,
+            base_url=settings.base_url,
+            timeout=settings.timeout,
+            max_retries=settings.max_retries,
+        )
+
+    @staticmethod
+    def _messages(system: Optional[str], history: List[Dict[str, str]]) -> List[Dict[str, str]]:
+        messages = [m for m in history if m.get("role") != "system"] if system else list(history)
+        return ([{"role": "system", "content": system}] if system else []) + messages
+
+    def chat(self, system: Optional[str], history: List[Dict[str, str]],
+             gen_conf: Optional[dict] = None) -> Tuple[str, int]:
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model_name,
+                messages=self._messages(system, history),
+                **(gen_conf or {}),
+            )
+        except openai.APIError as e:
+            logger.error(f"LLM request to {self.model_name} failed: {e}")
+            return "**ERROR**: " + str(e), 0
+        choice = response.choices[0]
+        ans = (choice.message.content or "").strip()
+        if choice.finish_reason == "length":
+            ans += _truncation_notice(ans)
+        tokens = response.usage.total_tokens if getattr(response, "usage", None) else 0
+        return ans, tokens
+
+    def chat_streamly(self, system: Optional[str], history: List[Dict[str, str]],
+                      gen_conf: Optional[dict] = None) -> Iterator:
+        """Yield answer pieces as they arrive, then the number of chunks received.
+
+        The trailing integer is kept for backwards compatibility; skip it with
+        ``isinstance(piece, str)``.
+        """
+        chunks = 0
+        last = ""
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model_name,
+                messages=self._messages(system, history),
+                stream=True,
+                **(gen_conf or {}),
+            )
+            for resp in response:
+                if not resp.choices:
+                    continue
+                delta = resp.choices[0].delta.content
+                if delta:
+                    chunks += 1
+                    last = delta
+                    yield delta
+                if resp.choices[0].finish_reason == "length":
+                    yield _truncation_notice(last)
+        except openai.APIError as e:
+            yield "\n**ERROR**: " + str(e)
+        yield chunks
+
+
+class OpenAIChat(Base):
+    """OpenAI or any OpenAI-compatible endpoint (set ``base_url``)."""
+
+    default_model = "gpt-4o"
+
+
+class AtlasCloudChat(Base):
+    """Atlas Cloud's OpenAI-compatible endpoint: https://www.atlascloud.ai/"""
+
+    default_model = "openai/gpt-4.1-mini"
+    default_base_url = "https://api.atlascloud.ai/v1"
+    api_key_env = "ATLASCLOUD_API_KEY"
+
 
 class DeepSeekChat(Base):
-    """
-    https://platform.deepseek.com/usage
-    """
-    def __init__(self, key, model_name="deepseek-chat", base_url="https://api.deepseek.com"):
-        if not base_url: base_url="https://api.deepseek.com"
-        super().__init__(key, model_name, base_url)
+    """https://platform.deepseek.com/usage"""
+
+    default_model = "deepseek-chat"
+    default_base_url = "https://api.deepseek.com"
+    api_key_env = "DEEPSEEK_API_KEY"
+
 
 class GPT_4o_up(Base):
-    def __init__(self, key, model_name="gpt-4o", base_url="https://api.openai-up.com/v1"):
-        if not base_url: base_url="https://api.openai-up.com/v1"
-        super().__init__(key, model_name, base_url)
+    default_model = "gpt-4o"
+    default_base_url = "https://api.openai-up.com/v1"
+
 
 class GPT4_DMXAPI(Base):
-    def __init__(self, key, model_name="gpt-4o-all", base_url="https://www.dmxapi.com/v1"):
-        if not base_url: base_url="https://www.dmxapi.com/v1"
-        super().__init__(key, model_name, base_url)
+    default_model = "gpt-4o-all"
+    default_base_url = "https://www.dmxapi.com/v1"
+
 
 class GptTurbo(Base):
-    def __init__(self, key, model_name="gpt-3.5-turbo", base_url="https://api.openai.com/v1"):
-        if not base_url: base_url="https://api.openai.com/v1"
-        super().__init__(key, model_name, base_url)
+    default_model = "gpt-3.5-turbo"
+    default_base_url = "https://api.openai.com/v1"
 
 
 class MoonshotChat(Base):
-    def __init__(self, key, model_name="moonshot-v1-8k", base_url="https://api.moonshot.cn/v1"):
-        if not base_url: base_url="https://api.moonshot.cn/v1"
-        super().__init__(key, model_name, base_url)
+    default_model = "moonshot-v1-8k"
+    default_base_url = "https://api.moonshot.cn/v1"
+    api_key_env = "MOONSHOT_API_KEY"
 
 
 class XinferenceChat(Base):
-    def __init__(self, key=None, model_name="", base_url=""):
-        key = "xxx"
-        super().__init__(key, model_name, base_url)
+    """Xinference serves an OpenAI-compatible API; the key is usually unused."""
+
+    default_model = ""
+
 
 class ZhipuChat(Base):
-    """
-    https://www.bigmodel.cn/
-    """
-    def __init__(self, key, model_name="glm-4", base_url="https://open.bigmodel.cn/api/paas/v4/"):
-        if not base_url: base_url="https://open.bigmodel.cn/api/paas/v4/"
-        super().__init__(key, model_name, base_url)
+    """https://www.bigmodel.cn/"""
+
+    default_model = "glm-4"
+    default_base_url = "https://open.bigmodel.cn/api/paas/v4/"
+    api_key_env = "ZHIPUAI_API_KEY"
 
 
 class DashScopeChat(Base):
-    """
-    https://dashscope.aliyun.com/
-    """
-    def __init__(self, key, model_name="qwen-plus", base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"):
-        if not base_url: base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"
-        super().__init__(key, model_name, base_url)
+    """https://dashscope.aliyun.com/"""
+
+    default_model = "qwen-plus"
+    default_base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    api_key_env = "DASHSCOPE_API_KEY"
+
 
 class VolcengineChat(Base):
-    """
-    https://console.volcengine.com/ark/region:ark+cn-beijing/endpoint
-    """
-    def __init__(self, key, model_name="deepseek-r1-250120", base_url="https://ark.cn-beijing.volces.com/api/v3"):
-        if not base_url: base_url="https://ark.cn-beijing.volces.com/api/v3"
-        super().__init__(key, model_name, base_url)
+    """https://console.volcengine.com/ark/region:ark+cn-beijing/endpoint"""
+
+    default_model = "deepseek-r1-250120"
+    default_base_url = "https://ark.cn-beijing.volces.com/api/v3"
+    api_key_env = "ARK_API_KEY"
 
 
 class HunYuanChat(Base):
-    def __init__(self, key, model_name="hunyuan-t1-20250321", base_url="https://www.dmxapi.cn/v1"):
-        if not base_url: base_url="https://www.dmxapi.cn/v1"
-        super().__init__(key, model_name, base_url)
-
-if __name__ == '__main__':
+    default_model = "hunyuan-t1-20250321"
+    default_base_url = "https://www.dmxapi.cn/v1"
 
 
-    # import os
-    # from openai import OpenAI
-    #
-    # client = OpenAI(
-    #     api_key="xx",
-    #     base_url="https://ark.cn-beijing.volces.com/api/v3",
-    # )
-    #
-    # # Non-streaming:
-    # print("----- standard request -----")
-    # completion = client.chat.completions.create(
-    #     model="deepseek-r1-250120",  # your model endpoint ID
-    #     messages=[
-    #         {"role": "system", "content": "你是人工智能助手"},
-    #         {"role": "user", "content": "常见的十字花科植物有哪些？"},
-    #     ],
-    # )
-    # print(completion.choices)
-    # print(completion.choices[0].message.content)
-
-    # 初始化 DashScopeChat
-    dashscope_chat = HunYuanChat(key="sk-hbMzKcHfnDKSU1NnJPDEFG4xOQE1kB2mcQpkJYtPqDTeTRcV")
-
-    # 定义系统提示和用户消息
-    system_message = "You are a helpful assistant."
-    user_message = "你是谁？"
-
-    # 调用 chat 方法
-    response, total_tokens = dashscope_chat.chat(
-        system=system_message,
-        history=[{"role": "user", "content": user_message}],
-        gen_conf={}  # 可以根据需要添加生成配置，如 top_p 和 temperature
+if __name__ == "__main__":
+    # Example: OPENAI_API_KEY=... OPENAI_BASE_URL=... python -m trustrag.modules.generator.chat
+    chat = OpenAIChat(model_name=os.getenv("TRUSTRAG_LLM_MODEL", "gpt-4o-mini"))
+    answer, total_tokens = chat.chat(
+        system="You are a helpful assistant.",
+        history=[{"role": "user", "content": "你是谁？"}],
     )
-
-    # 打印响应
-    print(response)
+    print(answer)
     print(f"Total tokens used: {total_tokens}")

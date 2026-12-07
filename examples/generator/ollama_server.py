@@ -1,7 +1,7 @@
 from openai import OpenAI
 
 client = OpenAI(
-    base_url='http://192.168.1.5:11434/v1/',
+    base_url='http://localhost:11434/v1/',
     # base_url='http://localhost:11434/v1/',
 
     # required but ignored

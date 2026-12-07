@@ -1,11 +1,19 @@
 import json
+import os
+from typing import Optional
 
 import loguru
 import requests
 
 
 class LLMCompressApi():
-    def __init__(self):
+    """Summarise retrieved contexts for a query through a plain HTTP LLM endpoint.
+
+    The endpoint receives ``{"prompt": ...}`` as JSON. Pass ``api_url`` or set
+    ``TRUSTRAG_COMPRESSOR_URL``.
+    """
+
+    def __init__(self, api_url: Optional[str] = None, timeout: int = 600):
         self.prompt_template = """你是一个文档内容总结专家。你的任务是根据用户提供的查询语句，从给定的文档内容中提取出相关信息，并进行全面的总结，确保覆盖所有重要方面，且与用户的问题密切相关。请按照以下步骤进行：
     1. 阅读并理解用户提供的查询语句，分析其意图和关键内容。
     2. 评估给定的文档内容是否能够准确的回答问题，是否与问题相关：
@@ -36,11 +44,12 @@ class LLMCompressApi():
     如果无法回答：
     很抱歉，根据参考信息无法总结和用户问题相关的内容
         """
-        # self.api_url = ''
-        # 根据自己api地址修改
-        self.api_url = 'http://10.208.63.29:8888'
+        self.api_url = api_url or os.getenv("TRUSTRAG_COMPRESSOR_URL")
+        self.timeout = timeout
 
     def compress(self, query, contexts):
+        if not self.api_url:
+            raise ValueError("LLMCompressApi needs api_url (or TRUSTRAG_COMPRESSOR_URL)")
         prompt = self.prompt_template.format(query=query, contexts=contexts)
         # ====根据自己的api接口传入和输出修改====
 
@@ -49,7 +58,8 @@ class LLMCompressApi():
         }
         loguru.logger.info(data)
         post_json = json.dumps(data)
-        response = requests.post(self.api_url, data=post_json, timeout=600)  # v100-2
+        response = requests.post(self.api_url, data=post_json, timeout=self.timeout)
+        response.raise_for_status()
         response = response.json()
         # =====根据自己的api接口传入和输出修改===
 

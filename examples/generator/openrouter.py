@@ -1,9 +1,10 @@
+import os
 
 from openai import OpenAI
 
 client = OpenAI(
   base_url="https://openrouter.ai/api/v1",
-  api_key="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",
+  api_key=os.getenv("OPENROUTER_API_KEY"),
 )
 
 completion = client.chat.completions.create(

@@ -1,0 +1,22 @@
+{
+  "llm": {
+    "backend": "transformers",
+    "model": "Qwen/Qwen3-4B",
+    "label": "Qwen3-4B (local)",
+    "max_tokens": 4096
+  },
+  "embedding": {
+    "backend": "sentence_transformer",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "batch_size": 32
+  },
+  "reranker": {
+    "enabled": true,
+    "backend": "bge",
+    "model": "BAAI/bge-reranker-large"
+  },
+  "retrieval": {"top_k": 5, "chunk_size": 256},
+  "pipeline": {"use_rewriter": false, "use_judger": false, "use_citation": true},
+  "paths": {"docs_dir": "./data/docs", "index_dir": "./data/index/local"},
+  "app": {"host": "127.0.0.1", "port": 7860, "share": false}
+}

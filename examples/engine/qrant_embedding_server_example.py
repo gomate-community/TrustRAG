@@ -3,7 +3,7 @@ from trustrag.modules.vector.embedding import CustomServerEmbedding
 if __name__ == "__main__":
     # Initialize embedding generators
     embedding_generator = CustomServerEmbedding(
-        api_url= "http://10.208.63.29:6008/v1/embeddings",
+        api_url= "http://localhost:6008/v1/embeddings",
         api_key= "sk-aaabbbcccdddeeefffggghhhiiijjjkkk",
         model_name= "bge-large-en-v1.5",
         timeout= 30,

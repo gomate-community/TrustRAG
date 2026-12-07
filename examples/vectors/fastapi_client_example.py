@@ -1,7 +1,7 @@
 import requests
 import json
 
-url = "http://10.208.63.29:6008/v1/embeddings"
+url = "http://localhost:6008/v1/embeddings"
 
 headers = {
     "Authorization": "Bearer sk-aaabbbcccdddeeefffggghhhiiijjjkkk",

@@ -10,18 +10,22 @@
 @description: coding..
 """
 from abc import ABC, abstractmethod
-from typing import List
 import json
 import os
+from typing import Optional
+
+from loguru import logger
 
 
 class BaseRetriever(ABC):
     """通用的检索器接口"""
 
-    def save_index(self):
+    def save_index(self, index_path: Optional[str] = None):
         raise NotImplementedError
-    def load_index(self):
+
+    def load_index(self, index_path: Optional[str] = None):
         raise NotImplementedError
+
     def build_from_texts(self, corpus):
         """构建索引"""
         raise NotImplementedError
@@ -50,9 +54,9 @@ class BaseConfig:
 
     def save_to_file(self, file_path):
         """Save the configuration to a JSON file."""
-        with open(file_path, 'w') as f:
-            json.dump(self.__dict__, f, indent=4)
-        print(f"Configuration saved to {file_path}")
+        with open(file_path, 'w', encoding='utf-8') as f:
+            json.dump(self.__dict__, f, indent=4, ensure_ascii=False)
+        logger.info(f"Configuration saved to {file_path}")
 
     @classmethod
     def load_from_file(cls, file_path):
@@ -60,7 +64,7 @@ class BaseConfig:
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"Configuration file {file_path} does not exist.")
 
-        with open(file_path, 'r') as f:
+        with open(file_path, 'r', encoding='utf-8') as f:
             config_dict = json.load(f)
 
         return cls(**config_dict)

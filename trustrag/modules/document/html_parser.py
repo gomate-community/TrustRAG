@@ -31,6 +31,8 @@ class HtmlParser:
 
 
 if __name__ == '__main__':
+    import sys
+
     hp = HtmlParser()
-    contents = hp.parse('/data/users/searchgpt/yq/GoMate_dev/data/docs/如何打通发展新质生产力的堵点卡点_新浪新闻.html')
+    contents = hp.parse(sys.argv[1])
     print(contents)

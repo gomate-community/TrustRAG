@@ -29,12 +29,9 @@ def find_trustrag_directory():
 
 # Find and add TrustRAG to path
 trustrag_dir = find_trustrag_directory()
-print(trustrag_dir)
-if trustrag_dir:
+# Only needed when this file is run as a script from a source checkout.
+if trustrag_dir and trustrag_dir not in sys.path and __name__ == "__main__":
     sys.path.append(trustrag_dir)
-    print(f"Added TrustRAG directory to path: {trustrag_dir}")
-else:
-    print("Warning: Could not locate TrustRAG directory automatically.")
 
 
 import asyncio

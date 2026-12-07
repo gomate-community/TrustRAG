@@ -59,7 +59,7 @@ class FaissIdx:
         D, I = self.index.search(self.model.get_embedding(query), k)
         return [{self.doc_map[idx]: score} for idx, score in zip(I[0], D[0]) if idx in self.doc_map]
 if __name__ == '__main__':
-    model = SemanticEmbedding(r'I:\pretrained_models\bert\english\paraphrase-multilingual-mpnet-base-v2')
+    model = SemanticEmbedding("sentence-transformers/paraphrase-multilingual-mpnet-base-v2")
     a = model.get_embedding("我喜欢打篮球")
     print(a)
     print(a.shape)

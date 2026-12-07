@@ -213,11 +213,11 @@ if __name__ == '__main__':
     # 使用Qdrant引擎
     qdrant_search = UnifiedSearchEngine(
         engine_type="qdrant",
-        qdrant_collection_name="arxiv_llms",
-        qdrant_host="192.168.1.5",
-        qdrant_port=6333,
-        embedding_model_path="G:/pretrained_models/mteb/bge-m3",
-        device="cuda"
+        qdrant_collection_name=os.environ.get("QDRANT_COLLECTION", "arxiv_llms"),
+        qdrant_host=os.environ.get("QDRANT_HOST", "localhost"),
+        qdrant_port=int(os.environ.get("QDRANT_PORT", "6333")),
+        embedding_model_path=os.environ.get("QDRANT_EMBEDDING_MODEL", "BAAI/bge-m3"),
+        device=os.environ.get("QDRANT_EMBEDDING_DEVICE", "cpu"),
     )
     results = qdrant_search.search("Chain of thought", top_k=5)
     qdrant_search.print_results(results)

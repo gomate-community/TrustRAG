@@ -51,9 +51,9 @@ def generate_chunks():
 
 if __name__ == '__main__':
 
-    test_path = "/data/users/searchgpt/yq/GoMate_dev/data/competitions/df/A_question.csv"
-    embedding_model_path = "/data/users/searchgpt/pretrained_models/bge-large-zh-v1.5"
-    llm_model_path = "/data/users/searchgpt/pretrained_models/glm-4-9b-chat"
+    test_path = "./data/competitions/df/A_question.csv"
+    embedding_model_path = "BAAI/bge-large-zh-v1.5"
+    llm_model_path = "THUDM/glm-4-9b-chat"
     # ====================文件解析+切片=========================
     # generate_chunks()
 

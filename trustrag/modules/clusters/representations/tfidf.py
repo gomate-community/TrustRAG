@@ -85,9 +85,10 @@ class TfidfVector(object):
 
 
 if __name__ == '__main__':
-    date = '2021-05-10'
-    file_name = '/home/edit/newspaper/news_recommend/result/{}/result01_{}.xlsx'.format(date, date)
-    data = pd.read_excel(file_name)
+    import sys
+
+    # Usage: python tfidf.py <excel file with a 'text' column>
+    data = pd.read_excel(sys.argv[1])
 
     tv = TfidfVector()
 
