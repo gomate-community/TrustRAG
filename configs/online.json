@@ -19,7 +19,7 @@
     "batch_size": 32
   },
   "retrieval": {"top_k": 5, "chunk_size": 256},
-  "pipeline": {"use_rewriter": true, "use_judger": true, "use_citation": true},
+  "pipeline": {"use_rewriter": true, "rewrite_history_turns": 3, "use_judger": true, "use_citation": true},
   "paths": {"docs_dir": "./data/docs", "index_dir": "./data/index/online"},
   "app": {"host": "127.0.0.1", "port": 7860, "share": false}
 }

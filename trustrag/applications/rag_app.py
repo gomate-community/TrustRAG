@@ -349,14 +349,21 @@ class RagApplication:
         is the conversation including this turn and ``contents`` the retrieved
         chunks (with a ``label`` from the judger when enabled).
         """
-        rewrite_query = self.rewrite(question)
+        turns = self.settings.pipeline.rewrite_history_turns
+        followup = getattr(self.llm_rewriter, "rewrite_followup", None) if history and turns else None
+        retrieval_question = question
+        if followup:
+            rewrite_query = followup(question, history[-2 * turns:])
+            retrieval_question = rewrite_query or question
+            contents = self.retrieve(retrieval_question, top_k)
+        else:
+            rewrite_query = self.rewrite(question)
+            contents = self.retrieve(question, top_k, rewrite_query)
         if rewrite_query:
             logger.info("Query rewrite:\n" + rewrite_query)
 
-        contents = self.retrieve(question, top_k, rewrite_query)
-
         if self.llm_judger is not None and contents:
-            labels = self.llm_judger.judge(question, documents=[c['text'] for c in contents])
+            labels = self.llm_judger.judge(retrieval_question, documents=[c['text'] for c in contents])
             for content, label in zip(contents, labels):
                 content['label'] = label
 

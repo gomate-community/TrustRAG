@@ -557,6 +557,8 @@ class RagApplication():
 代码中不再写死任何机器相关的配置：模型、服务地址、密钥和路径都来自配置文件与环境变量。
 优先级为 **默认值 → 配置文件 → `TRUSTRAG_<SECTION>_<FIELD>` 环境变量**，配置文件中可以用 `${ENV_VAR}` 引用密钥。
 
+启用查询改写时，`pipeline.rewrite_history_turns` 控制检索改写最多参考最近几轮问答，每轮包含一问一答。默认值为 3，设为 0 时仅用当前问题改写。也可以通过环境变量 `TRUSTRAG_PIPELINE_REWRITE_HISTORY_TURNS` 覆盖。
+
 | 配置文件 | LLM | 向量模型 | 重排模型 | 启动方式 |
 |---|---|---|---|---|
 | [configs/online.json](configs/online.json) | OpenAI 兼容接口 | OpenAI 兼容接口 | – | `python app.py` |
