@@ -73,7 +73,7 @@ python pipeline.py
 **“Reliable input, Trusted output”**
 
 ## 🎉 Update Log
-- 🎬 **2026.6.25** Added **TwelveLabs** video integration: `Marengo` multimodal embeddings (512-dim, shared text/image/audio/video space) and `Pegasus` video understanding, see [examples/vectors/twelvelabs_embedding_example.py](examples/vectors/twelvelabs_embedding_example.py)
+- 🎬 **2026.6.25** Added **TwelveLabs** video integration: `Marengo` multimodal embeddings (512-dim, shared text/image/audio/video space) and `Pegasus` video understanding, optional, install with `pip install twelvelabs`; see [examples/vectors/twelvelabs_embedding_example.py](examples/vectors/twelvelabs_embedding_example.py)
 - 📑 **2025.3.8** Supports **Deep Search**, enables slow thinking, and generates research reports.
 - 🌐 **2025.3.4** Added `websearch` engine for online searches, supporting **DuckDuck** and **Searxn**
 - 🐳 **2025.2.27** Added `Dockerfile`, enabling `Docker` deployment
@@ -156,6 +156,23 @@ from trustrag.modules.reranker.bge_reranker import BgeRerankerConfig, BgeReranke
 from trustrag.modules.retrieval.bm25s_retriever import BM25RetrieverConfig
 from trustrag.modules.retrieval.dense_retriever import DenseRetrieverConfig
 from trustrag.modules.retrieval.hybrid_retriever import HybridRetriever, HybridRetrieverConfig
+```
+
+Atlas Cloud can be used as an optional OpenAI-compatible generator:
+
+```python
+import os
+
+from trustrag.modules.generator.chat import AtlasCloudChat
+
+chat = AtlasCloudChat(
+    key=os.environ["ATLASCLOUD_API_KEY"],
+    model_name=os.getenv("ATLASCLOUD_MODEL", "openai/gpt-4.1-mini"),
+)
+answer, total_tokens = chat.chat(
+    system="Answer using the supplied context.",
+    history=[{"role": "user", "content": "What is TrustRAG?"}],
+)
 ```
 
 ### 3 Document Parsing and Chunking
@@ -376,32 +393,40 @@ The module can be found at [rag.py](trustrag/applications/rag.py)
 
 ### 🌐Experience RAG Effects
 
-You can configure the local model path
+Nothing machine-specific is hard-coded: models, endpoints, keys and paths come
+from a config file plus environment variables. Values are resolved as
+**defaults → config file → `TRUSTRAG_<SECTION>_<FIELD>` environment variables**,
+and config files can reference secrets as `${ENV_VAR}`.
 
-```text
-# Modify to your own configuration!!!
-app_config = ApplicationConfig()
-app_config.docs_path = "./docs/"
-app_config.llm_model_path = "/data/users/searchgpt/pretrained_models/chatglm3-6b/"
-
-retriever_config = DenseRetrieverConfig(
-    model_name_or_path="/data/users/searchgpt/pretrained_models/bge-large-zh-v1.5",
-    dim=1024,
-    index_dir='/data/users/searchgpt/yq/TrustRAG/examples/retrievers/dense_cache'
-)
-rerank_config = BgeRerankerConfig(
-    model_name_or_path="/data/users/searchgpt/pretrained_models/bge-reranker-large"
-)
-
-app_config.retriever_config = retriever_config
-app_config.rerank_config = rerank_config
-application = RagApplication(app_config)
-application.init_vector_store()
-```
+| Config | LLM | Embedding | Reranker | Start |
+|---|---|---|---|---|
+| [configs/online.json](configs/online.json) | OpenAI-compatible API | OpenAI-compatible API | – | `python app.py` |
+| [configs/local.json](configs/local.json) | local `transformers` model | sentence-transformers | BGE | `python app_local_model.py` |
+| [configs/paper.json](configs/paper.json) | OpenAI-compatible API | BGE (FlagEmbedding) | BGE | `python app_paper.py` |
 
 ```shell
-python app.py
+cp .env.example .env          # then fill in OPENAI_API_KEY etc.
+export OPENAI_API_KEY=sk-...  # or TRUSTRAG_LLM_API_KEY / TRUSTRAG_LLM_BASE_URL
+python app.py                 # --config my.json --port 8080 --share --rebuild-index
+
+# local models: point the config at your model directories
+TRUSTRAG_LLM_MODEL=/models/Qwen3-4B TRUSTRAG_EMBEDDING_MODEL=/models/bge-large-zh-v1.5 \
+TRUSTRAG_RERANKER_MODEL=/models/bge-reranker-large python app_local_model.py
 ```
+
+The same settings drive the library:
+
+```python
+from trustrag.config import load_settings
+from trustrag.applications import RagApplication
+
+app = RagApplication(load_settings("configs/online.json"))
+app.load_or_build_vector_store()          # loads the saved index or builds it from paths.docs_dir
+answer, history, contents, rewritten = app.chat("What is TrustRAG?")
+```
+
+Any component can be injected instead (`RagApplication(settings, llm=..., retriever=..., reranker=None)`),
+and the older `ApplicationConfig` objects are still accepted.
 
 Access via browser: [127.0.0.1:7860](127.0.0.1:7860)
 

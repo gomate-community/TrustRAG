@@ -19,14 +19,14 @@ from trustrag.modules.retrieval.dense_retriever import DenseRetriever, DenseRetr
 if __name__ == '__main__':
     print(PROJECT_BASE)
     retriever_config = DenseRetrieverConfig(
-        model_name_or_path="H:/pretrained_models/mteb/bge-large-zh-v1.5",
+        model_name_or_path="BAAI/bge-large-zh-v1.5",
         dim=1024,
         index_path=os.path.join(PROJECT_BASE, 'output/weibo_dense'),
     )
     config_info = retriever_config.log_config()
     print(config_info)
     retriever = DenseRetriever(config=retriever_config)
-    # data = pd.read_json('/data/users/searchgpt/yq/GoMate/data/docs/zh_refine.json', lines=True)[:5]
+    # data = pd.read_json('./data/docs/zh_refine.json', lines=True)[:5]
     # print(data)
     # print(data.columns)
     #

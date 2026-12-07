@@ -1,11 +1,10 @@
 import json
 import re
-from typing import List
+from typing import List, Optional
 
 import jieba
-import loguru
 
-from trustrag.modules.document.utils import PROJECT_BASE
+from trustrag.modules.citation.debug import dump_debug
 
 
 class SourceCitation:
@@ -20,11 +19,11 @@ class SourceCitation:
         quote_pairs = {'"': '"', "'": "'", '「': '」', '『': '』'}
 
         sentences = []
-        current_sentence = ''
+        current_sentence = []  # Use list instead of string concatenation
         quote_stack = []
 
         for char in para:
-            current_sentence += char
+            current_sentence.append(char)
 
             # 处理引号
             if char in quote_pairs.keys():
@@ -37,20 +36,22 @@ class SourceCitation:
             if char in end_symbols and not quote_stack:
                 # 去除可能的空白符号
                 # sentence = current_sentence.strip()
-                sentence = current_sentence
+                sentence = ''.join(current_sentence)
                 if sentence:
                     sentences.append(sentence)
-                current_sentence = ''
+                current_sentence = []
 
         # 处理末尾可能剩余的文本
         if current_sentence:
-            sentences.append(current_sentence)
+            sentences.append(''.join(current_sentence))
 
         return sentences
 
     def remove_stopwords(self, query: str):
-        for word in self.stopwords:
-            query = query.replace(word, " ")
+        # Use regex for more efficient multi-word replacement
+        if self.stopwords:
+            pattern = '|'.join(map(re.escape, self.stopwords))
+            query = re.sub(pattern, ' ', query)
         return query
 
     def extract_content(self, text):
@@ -63,8 +64,6 @@ class SourceCitation:
         返回:
             tuple: (summary, list of dict)
         """
-        import re
-
         # 提取summary部分
         summary_pattern = r'"summary"\s*:\s*"([^"]+)"'
         summary_match = re.search(summary_pattern, text)
@@ -121,7 +120,9 @@ class SourceCitation:
         number = int(number_str)  # 将输入的字符串转换为整数
         if number == 0:
             return digit_to_chinese['0']  # 直接处理 0 的情况
-        result = ""
+        
+        # Use list for efficient string building
+        result_parts = []
 
         # 处理 10 到 99 的数字
         if number >= 10 and number < 100:
@@ -130,17 +131,17 @@ class SourceCitation:
 
             # 处理十位数
             if tens > 1:
-                result += digit_to_chinese[str(tens)]  # 如果十位大于 1，需要显示数字
-            result += '十'  # 始终加上 "十" 表示十位
+                result_parts.append(digit_to_chinese[str(tens)])  # 如果十位大于 1，需要显示数字
+            result_parts.append('十')  # 始终加上 "十" 表示十位
 
             # 处理个位数
             if ones > 0:
-                result += digit_to_chinese[str(ones)]
+                result_parts.append(digit_to_chinese[str(ones)])
         else:
             # 处理个位数 (1-9)
-            result += digit_to_chinese[number_str]
+            result_parts.append(digit_to_chinese[number_str])
 
-        return result
+        return ''.join(result_parts)
 
     def highlight_common_substrings(self, sentence, evidence_sentence, evidence, min_length=6):
         evidence_sentences = self.cut(evidence)
@@ -151,12 +152,13 @@ class SourceCitation:
         return [[start_evidence, end_evidence - 1]]
 
     def format_text_data(self, data):
-        formatted_text = ""
+        # Use list comprehension for efficient string building
+        formatted_parts = []
         for i, item in enumerate(data):
             if i > 0:
-                formatted_text += "---\n\n"  # Add Markdown horizontal rule between groups
-            formatted_text += f"```\n{item['title']}\n{item['content']}\n```\n\n"
-        return formatted_text.strip()
+                formatted_parts.append("---\n\n")  # Add Markdown horizontal rule between groups
+            formatted_parts.append(f"```\n{item['title']}\n{item['content']}\n```\n\n")
+        return ''.join(formatted_parts).strip()
 
     def merge_groups(self, groups):
         """
@@ -212,7 +214,8 @@ class SourceCitation:
             selected_idx: List[int],
             markdown: bool = True,
             show_code=False,
-            selected_docs=List[dict]
+            selected_docs: Optional[List[dict]] = None,
+            debug_dir: Optional[str] = None,
     ):
         # Create JSON object
         json_data = {
@@ -223,14 +226,9 @@ class SourceCitation:
             "selected_docs": selected_docs,
         }
         raw_response = response
-        try:
-            output_file = "/home/yanqiang/code/citation.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
-        except:
-            output_file = "citation.json"
-            with open(output_file, 'w', encoding='utf-8') as f:
-                json.dump(json_data, f, ensure_ascii=False, indent=4)
+        if selected_docs is None:
+            selected_docs = []
+        dump_debug("citation.json", json_data, debug_dir)
         response = self.load_response_json(response)
         contents = [content for content in response['contents'] if 'title' in content and 'content' in content]
 
@@ -368,18 +366,15 @@ class SourceCitation:
         # Save to JSON file
         json_data['result'] = result
         json_data['quote_list'] = quote_list
-        output_file = "citation_res.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(json_data, f, ensure_ascii=False, indent=4)
-        loguru.logger.info(f"Parameters saved to {output_file}")
-        # print(data)
+        dump_debug("citation_res.json", json_data, debug_dir)
         return data
 
 
 if __name__ == '__main__':
+    import sys
     mc = SourceCitation()
 
-    with open(f'{PROJECT_BASE}/data/docs/citations_samples/完全内容重复3.json', 'r', encoding='utf-8') as f:
+    with open(sys.argv[1], 'r', encoding='utf-8') as f:
         input_data = json.load(f)
     # print(input_data)
     result = mc.ground_response(

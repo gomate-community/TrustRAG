@@ -63,7 +63,7 @@ from openai import OpenAI
 
 
 # client = OpenAI(
-#     base_url="http://10.208.63.29:8888/v1",
+#     base_url="http://localhost:8888/v1",
 #     api_key="sk-xxx",
 # )
 #
@@ -81,7 +81,7 @@ from openai import OpenAI
 
 
 client = OpenAI(
-    base_url="http://10.208.62.156:7000/v1",
+    base_url="http://localhost:7000/v1",
     api_key="sk-xxx",
 )
 
@@ -105,7 +105,7 @@ print(response.choices[0].message.content)
 from openai import OpenAI
 client = OpenAI(
     api_key="sk-xxx",  # 随便填写，只是为了通过接⼝参数校验
-    base_url="http://10.208.62.156:7000/v1",
+    base_url="http://localhost:7000/v1",
 )
 response = client.chat.completions.create(
     model="DeepSeek-R1-Distill-Qwen-32B",

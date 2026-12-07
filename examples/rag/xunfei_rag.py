@@ -30,13 +30,13 @@ def generate_chunks():
 # if __name__ == '__main__':
 
 # test_path="H:/2024-Xfyun-RAG/data/test_question.csv"
-# embedding_model_path="H:/pretrained_models/mteb/bge-m3"
-# llm_model_path="H:/pretrained_models/llm/Qwen2-1.5B-Instruct"
+# embedding_model_path="BAAI/bge-m3"
+# llm_model_path="models/Qwen2-1.5B-Instruct"
 
-test_path = "/data/users/searchgpt/yq/GoMate_dev/data/competitions/xunfei/test_question.csv"
-embedding_model_path = "/data/users/searchgpt/pretrained_models/bge-large-zh-v1.5"
-llm_model_path = "/data/users/searchgpt/pretrained_models/glm-4-9b-chat"
-reranker_model_path = "/data/users/searchgpt/pretrained_models/bge-reranker-large"
+test_path = "./data/competitions/xunfei/test_question.csv"
+embedding_model_path = "BAAI/bge-large-zh-v1.5"
+llm_model_path = "THUDM/glm-4-9b-chat"
+reranker_model_path = "BAAI/bge-reranker-large"
 # ====================文件解析+切片=========================
 # generate_chunks()
 with open(f'{PROJECT_BASE}/output/chunks.pkl', 'rb') as f:

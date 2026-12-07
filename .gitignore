@@ -125,3 +125,8 @@ _static/
 _templates/
 
 api/agent/config.yaml
+# TrustRAG runtime output
+data/index/
+output/debug/
+citation*_res.json
+.env

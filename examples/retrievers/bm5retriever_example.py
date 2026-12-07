@@ -28,11 +28,11 @@ if __name__ == '__main__':
     root_dir = os.path.abspath(os.path.dirname(__file__))
     print(root_dir)
     new_files = [
-        r'/data/users/searchgpt/yq/GoMate_dev/data/docs/伊朗.txt',
-        r'/data/users/searchgpt/yq/GoMate_dev/data/docs/伊朗总统罹难事件.txt',
-        r'/data/users/searchgpt/yq/GoMate_dev/data/docs/伊朗总统莱希及多位高级官员遇难的直升机事故.txt',
-        r'/data/users/searchgpt/yq/GoMate_dev/data/docs/伊朗问题.txt',
-        r'/data/users/searchgpt/yq/GoMate_dev/data/docs/新冠肺炎疫情.pdf',
+        r'./data/docs/伊朗.txt',
+        r'./data/docs/伊朗总统罹难事件.txt',
+        r'./data/docs/伊朗总统莱希及多位高级官员遇难的直升机事故.txt',
+        r'./data/docs/伊朗问题.txt',
+        r'./data/docs/新冠肺炎疫情.pdf',
     ]
     parser = CommonParser()
     for filename in new_files:

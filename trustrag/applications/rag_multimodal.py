@@ -1,4 +1,6 @@
 import base64
+import io
+import os
 from typing import List, Dict, Any
 from zhipuai import ZhipuAI
 from PIL import Image
@@ -119,7 +121,7 @@ if __name__ == '__main__':
     )
     # 初始化
     car_rag = MultimodalRAG(
-        api_key="xxx",
+        api_key=os.getenv("ZHIPUAI_API_KEY"),
         retriever_config=car_retriever_config,
         top_k=1
     )

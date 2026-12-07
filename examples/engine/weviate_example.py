@@ -2,7 +2,7 @@ from trustrag.modules.vector.embedding import SentenceTransformerEmbedding
 from trustrag.modules.engine.weaviate_cli import WeaviateEngine
 if __name__ == '__main__':
     # 初始化 MilvusEngine
-    local_embedding_generator = SentenceTransformerEmbedding(model_name_or_path=r"H:\pretrained_models\mteb\all-MiniLM-L6-v2", device="cuda")
+    local_embedding_generator = SentenceTransformerEmbedding(model_name_or_path="models/all-MiniLM-L6-v2", device="cuda")
     weaviate_engine = WeaviateEngine(
         collection_name="startups",
         embedding_generator=local_embedding_generator,

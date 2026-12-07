@@ -82,7 +82,7 @@ class BM25RetrieverConfig(BaseConfig):
             raise ValueError("num_processes must be a positive integer.")
         if not isinstance(self.rebuild_index, bool):
             raise ValueError("rebuild_index must be a boolean.")
-        print("BM25 configuration is valid.")
+        return True
 
 
 class BM25Retriever(BaseRetriever):
@@ -98,14 +98,12 @@ class BM25Retriever(BaseRetriever):
 
 
     def process_corpus(self, corpus: List[str]) -> List[str]:
-        # print(self.config.tokenizer_func)
-        print("tokenizeing...")
+        args = [(sent, self.config.tokenizer_func) for sent in corpus]
+        # Spawning worker processes costs more than it saves for small corpora.
+        if self.config.num_processes <= 1 or len(corpus) < 1000:
+            return [process_sentence(*a) for a in args]
         with Pool(processes=self.config.num_processes) as pool:
-            processed_corpus = list(
-                pool.starmap(process_sentence, [(sent, self.config.tokenizer_func) for sent in corpus])
-            )
-        print("tokenized done!")
-        return processed_corpus
+            return list(pool.starmap(process_sentence, args))
 
 
     def save_index(self):
@@ -120,8 +118,7 @@ class BM25Retriever(BaseRetriever):
         self.corpus = self.retriever.corpus
 
     def build_from_texts(self, corpus: List[str]):
-        print("build_from_texts...")
-        self.corpus = corpus
+        self.corpus = list(corpus)
         processed_corpus = self.process_corpus(corpus)
         corpus_tokens = bm25s.tokenize(
             processed_corpus,
@@ -145,6 +142,10 @@ class BM25Retriever(BaseRetriever):
             stemmer=self.stemmer_fn
         )
 
+        n_docs = len(self.corpus) if self.corpus is not None else 0
+        top_k = min(top_k, n_docs)
+        if top_k <= 0:
+            return []
         indexes, scores = self.retriever.retrieve(query_tokens, k=top_k)
 
         indexes = indexes.flatten().tolist() if isinstance(indexes, np.ndarray) else indexes[0]
@@ -154,6 +155,6 @@ class BM25Retriever(BaseRetriever):
         for index, score in zip(indexes, scores):
             doc_id = index['id'] if isinstance(index, dict) else index
             text = self.corpus[doc_id]['text'] if self.load_mode else self.corpus[doc_id]
-            result.append({'text': text, 'score': score})
+            result.append({'text': text, 'score': float(score)})
 
         return result

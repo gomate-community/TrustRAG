@@ -9,6 +9,7 @@
 @software: PyCharm
 @description: coding..
 """
+import os
 import sys
 import json
 from datetime import date, datetime
@@ -18,7 +19,8 @@ import pymongo
 from bson import ObjectId
 
 class MongoConfig:
-    client = 'mongodb://root:root@127.0.0.1:6080/'
+    # Set TRUSTRAG_MONGO_URI, e.g. mongodb://user:password@host:27017/
+    client = os.getenv('TRUSTRAG_MONGO_URI', 'mongodb://127.0.0.1:27017/')
 
 class NpEncoder(json.JSONEncoder):
     def default(self, obj):
@@ -45,7 +47,6 @@ class MongoCursor(object):
         self.db = self.get_conn()
 
     def get_conn(self):
-        # client = pymongo.MongoClient("mongodb://root:golaxyintelligence@10.208.61.115:20000/")
         client = pymongo.MongoClient(MongoConfig.client)
         # print(client.database_names())
         db = client['RAG']

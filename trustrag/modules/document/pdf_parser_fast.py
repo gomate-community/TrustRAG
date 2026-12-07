@@ -99,6 +99,8 @@ class PdfSimParser(object):
         raise NotImplementedError
 
 if __name__ == '__main__':
+    import sys
+
     pdf_parser = PdfParserUsingPyMuPDF()
-    contents = pdf_parser.parse('/data/users/searchgpt/yq/GoMate_dev/data/docs/新冠肺炎疫情.pdf')
+    contents = pdf_parser.parse(sys.argv[1])
     print(contents)

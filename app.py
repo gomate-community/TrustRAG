@@ -1,616 +1,310 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 _*-
 """
-@author:quincy qiang
-@license: Apache Licence
-@file: app.py
-@time: 2024/05/21
-@contact: yanqiangmiffy@gamil.com
+TrustRAG Studio: Gradio UI for document upload and RAG chat.
+
+Everything machine-specific (models, endpoints, keys, paths, host/port) comes
+from a config file plus environment variables; see ``configs/`` and
+``.env.example``.
+
+    python app.py                              # configs/online.json (default)
+    python app.py --config configs/local.json  # local models
+    TRUSTRAG_CONFIG=my.json python app.py
 """
-import  sys
-sys.path.append(".")
+import argparse
+import inspect
 import os
 import shutil
-import time
-import gradio as gr
-import loguru
-import pandas as pd
-
-from trustrag.applications.rag_openai import RagApplication, ApplicationConfig
-from trustrag.modules.retrieval.dense_retriever import DenseRetrieverConfig
 from datetime import datetime
-import pytz
-from trustrag.config.config_loader import ConfigLoader
-# ========================== Config Start====================
-config=ConfigLoader(config_path="config_online.json")
-# 加载配置
-llm_service = config.get_config('services.dmx')
-llm_model = config.get_config('models.llm')
+from typing import List, Optional
 
-app_config = ApplicationConfig()
-app_config.docs_path = config.get_config('paths.docs')
-app_config.base_url = llm_service['base_url']
-app_config.api_key = llm_service['api_key']
-app_config.model_name = llm_model['name']
+import gradio as gr
+import pandas as pd
+from loguru import logger
 
-# 加载嵌入模型配置
-embedding_service = config.get_config('services.dmx')
-embedding_model = config.get_config('models.embedding')
+from trustrag.applications.rag_app import RagApplication
+from trustrag.config import Settings, load_settings
 
-retriever_config = DenseRetrieverConfig(
-    dim=3072,
-    index_path=config.get_config('paths.index'),
-    batch_size=32,
-    api_key=embedding_service['api_key'],
-    base_url=embedding_service['base_url'],
-    embedding_model_name=embedding_model['name']
-)
-# rerank_config = BgeRerankerConfig(
-#     model_name_or_path=r"H:\pretrained_models\mteb\bge-reranker-large"
-# )
-app_config.retriever_config = retriever_config
-# app_config.rerank_config = rerank_config
-application = RagApplication(app_config)
-application.init_vector_store()
-# ========================== Config End====================
+# Gradio 4/5 need type="messages" for OpenAI-style history; Gradio 6 made it the only format.
+_CHATBOT_KWARGS = {"type": "messages"} if "type" in inspect.signature(gr.Chatbot.__init__).parameters else {}
+
+DEFAULT_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "online.json")
+IGNORE_FILE_LIST = {".DS_Store"}
+MAX_JUDGE_CHECKBOXES = 5
 
 
-# 创建北京时区的变量
-beijing_tz = pytz.timezone("Asia/Shanghai")
-IGNORE_FILE_LIST = [".DS_Store"]
-
-
-class CustomUploadFile:
-    def __init__(self, file):  # 修改构造函数接收 gradio 文件对象
-        self.file = file  # 保存整个文件对象
-        self.file_name = os.path.basename(file.name)
-        self.start_time = datetime.now(beijing_tz)
-        self.end_time = None
-        self.duration = None
-        self.state = None
-        self.finished = False
-
-    def update_process_duration(self):
-        if not self.finished:
-            self.end_time = datetime.now(beijing_tz)
-            self.duration = (self.end_time - self.start_time).total_seconds()
-            return self.duration
-
-    def update_state(self, state):
-        self.state = state
-
-    def is_finished(self):
-        self.finished = True
-
-    def __info__(self):
-        return [
-            self.start_time.strftime("%Y-%m-%d %H:%M:%S"),
-            self.end_time.strftime("%Y-%m-%d %H:%M:%S"),
-            self.duration,
-            self.state,
-        ]
-
-
-def upload_files(
-        upload_files,
-        chunk_size,
-        chunk_overlap,
-        upload_index,
-):
-    if not upload_files:
-        return [
-            gr.update(visible=False),
-            gr.update(
-                visible=True,
-                value="No file selected. Please choose at least one file.",
-            ),
-        ]
-    for state_info in upload_knowledge(
-            upload_files=upload_files,
-            chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap,
-            index_name=upload_index,
-    ):
-        yield state_info
-
-def upload_knowledge(
-        upload_files,
-        chunk_size,
-        chunk_overlap,
-        index_name
-):
-    my_upload_files = []
-
-    # 处理上传的文件
-    for file in upload_files:
-        if os.path.basename(file.name) not in IGNORE_FILE_LIST:
-            my_upload_files.append(CustomUploadFile(file))
-
-    result = {"Info": ["StartTime", "EndTime", "Duration(s)", "Status"]}
-    error_msg = None
-    success_msg = None
-
-    while True:
-        for file in my_upload_files:
-            try:
-                cache_base_dir = app_config.docs_path
-                if not os.path.exists(cache_base_dir):
-                    os.makedirs(cache_base_dir)  # 使用 makedirs 替代 mkdir
-
-                # 使用正确的源文件路径
-                source_path = file.file.name  # 使用 gradio 上传文件的临时路径
-                dest_path = os.path.join(cache_base_dir, file.file_name)  # 使用 os.path.join 构建路径
-                # 复制文件而不是移动，因为我们在处理临时文件
-                shutil.copy2(source_path, dest_path)
-                # 添加文档
-                response = application.add_document(dest_path)
-                file.update_state(response["status"])
-                file.update_process_duration()
-                result[file.file_name] = file.__info__()
-
-                if response["status"] in ["completed", "failed"]:
-                    file.is_finished()
-                if response["detail"]:
-                    success_msg = response["detail"]
-
-            except Exception as api_error:
-                error_msg = str(api_error)
-                file.update_state("failed")
-                file.is_finished()
-                result[file.file_name] = file.__info__()
-
-        yield [
-            gr.update(visible=True, value=pd.DataFrame(result)),
-            gr.update(visible=False),
-        ]
-
-        if all(file.finished for file in my_upload_files):
-            break
-
-        time.sleep(2)
-
-    upload_result = f"Upload success:{success_msg}" if not error_msg else f"Upload failed: {error_msg}"
-    yield [
-        gr.update(visible=True, value=pd.DataFrame(result)),
-        gr.update(visible=True, value=upload_result),
-    ]
-
-def clear_files():
-    yield [
-        gr.update(visible=False, value=pd.DataFrame()),
-        gr.update(visible=False, value=""),
-    ]
-
-
-def get_file_info(file_path):
-    """Get detailed information about a file"""
-    stats = os.stat(file_path)
-    creation_time = datetime.fromtimestamp(stats.st_ctime, beijing_tz)
-    modified_time = datetime.fromtimestamp(stats.st_mtime, beijing_tz)
-
-    return {
-        "Filename": os.path.basename(file_path),
-        "Size(KB)": round(stats.st_size / 1024, 2),
-        "CreateTime": creation_time.strftime("%Y-%m-%d %H:%M:%S"),
-        "UpdateTime": modified_time.strftime("%Y-%m-%d %H:%M:%S"),
-        "FileType": os.path.splitext(file_path)[1].lower()
-    }
-
-
-def list_documents():
-    """List all documents in the docs directory"""
-    if not os.path.exists(app_config.docs_path):
-        return pd.DataFrame()
-
-    files_info = []
-    for file_name in os.listdir(app_config.docs_path):
-        if file_name not in IGNORE_FILE_LIST:
-            file_path = os.path.join(app_config.docs_path, file_name)
-            if os.path.isfile(file_path):
-                files_info.append(get_file_info(file_path))
-
-    return pd.DataFrame(files_info)
-
-def refresh_file_list():
-    return gr.update(value=list_documents())
-
-
-
-def delete_selected_file(selected_file_name):
-    """Delete the selected file and return updated file list"""
-    if not selected_file_name:
-        gr.Info("Please select a file first")
-        return gr.update(value=list_documents()), gr.update(visible=False)
-
-    try:
-        file_path = os.path.join(app_config.docs_path, selected_file_name)
-        if os.path.exists(file_path):
-            gr.Info(f"Successfully deleted file and rebuild faiss index: {selected_file_name}")
-            os.remove(file_path)
-            application.init_vector_store()
-            return gr.update(value=list_documents()), gr.update(visible=False)
-        else:
-            gr.Warning(f"File not found: {selected_file_name}")
-            return gr.update(value=list_documents()), gr.update(visible=False)
-    except Exception as e:
-        gr.Error(f"Error deleting file: {str(e)}")
-        return gr.update(value=list_documents()), gr.update(visible=False)
-
-
-def get_file_chunks(file_path, chunk_size):
-    """Get chunks from a file and return as a DataFrame"""
-    try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            content = f.read()
-        chunks = application.tc.get_chunks([content],chunk_size)
-
-        # Create DataFrame with chunk information
-        chunks_data = []
-        for idx, chunk in enumerate(chunks, 1):
-            chunks_data.append({
-                "Chunk ID": idx,
-                "Content": chunk,
-                "Length": len(chunk)
-            })
-
-        return pd.DataFrame(chunks_data)
-    except Exception as e:
-        print(f"Error reading file: {str(e)}")
-        return pd.DataFrame()
-
-
-def on_file_select(files_df, chunk_size, evt: gr.SelectData):
-    """Handle file selection event"""
-    if not evt.value:
-        return None, None, gr.update(visible=False), pd.DataFrame()
-
-    try:
-        selected_filename = files_df.to_dict('records')[evt.index[0]]['Filename']
-        file_path = os.path.join(app_config.docs_path, selected_filename)
-
-        # Get chunks information
-        chunks_df = get_file_chunks(file_path, chunk_size)
-
-        return selected_filename, f"Selected file: {selected_filename}", gr.update(visible=True), gr.update(visible=True,value=chunks_df)
-    except (KeyError, IndexError):
-        return None, None, gr.update(visible=False), pd.DataFrame()
-
-def clear_session():
-    return '', None
-
-
-def shorten_label(text, max_length=10):
+def shorten_label(text: str, max_length: int = 10) -> str:
     if len(text) > 2 * max_length:
         return text[:max_length] + "..." + text[-max_length:]
     return text
 
 
-def predict(question,
-            large_language_model,
-            embedding_model,
-            top_k,
-            use_web,
-            use_pattern,
-            history=None):
-    loguru.logger.info("User Question：" + question)
-    if history is None:
-        history = []
-    
-    # 根据选择的模型设置API配置
-    if large_language_model == "DeepSeek-R1":
-        # 使用SiliconFlow API
-        siliconflow_service = config.get_config('services.siliconflow')
-        model_config = config.get_config('models.deepseek_r1')
-        application.llm.base_url = siliconflow_service['base_url']
-        application.llm.api_key = siliconflow_service['api_key']
-        application.llm.model_name = model_config['name']
-    else:
-        # 使用默认DMX API
-        dmx_service = config.get_config('services.dmx')
-        model_config = config.get_config('models.llm')
-        application.llm.base_url = dmx_service['base_url']
-        application.llm.api_key = dmx_service['api_key']
-        application.llm.model_name = model_config['name']
-    
-    # Handle web content
-    web_content = ''
-    if use_web == 'Use':
-        loguru.logger.info("Use Web Search")
-        results = application.web_searcher.retrieve(query=question, top_k=5)
-        for search_result in results:
-            web_content += search_result['title'] + " " + search_result['body'] + "\n"
-    search_text = ''
-    history.append({"role": "user", "content": question})
-    if use_pattern == 'Only LLM':
-        # Handle model Q&A mode
-        loguru.logger.info('Only LLM Mode:')
+def _tz(settings: Settings):
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(settings.app.timezone)
+    except Exception:
+        return None
 
-        # result = application.llm.chat(query=question, web_content=web_content)
-        system_prompt = "You are a helpful assistant."
-        
-        # 调用 chat 方法进行对话
-        result, total_tokens = application.llm.chat(system=system_prompt, history=history)
-        history.append({"role":"system", "content":result})
-        search_text += web_content
 
-        # Return empty judge results for Q&A mode
-        checkboxes = []
-        for item in range(5):
-            checkbox = gr.Checkbox(value=False, visible=False, interactive=False)
-            checkboxes.append(checkbox)
-        return '', history, history, search_text, '', checkboxes[0], checkboxes[1], checkboxes[2], checkboxes[3], \
-            checkboxes[4]
+def build_demo(application: RagApplication) -> gr.Blocks:
+    settings = application.settings
+    tz = _tz(settings)
+    docs_dir = settings.paths.docs_dir
 
-    else:
-        # Handle RAG mode
-        loguru.logger.info('RAG Mode:')
-        response, _, contents, rewrite_query = application.chat(
-            question=question,
-            top_k=top_k,
-        )
-        history.append({"role":"system", "content":response})
-        # Format search results
+    # Model selector: label -> profile name ("default" is settings.llm).
+    model_choices = {settings.llm.label or settings.llm.model: "default"}
+    for name, profile in settings.llm_profiles.items():
+        model_choices[profile.label or name] = name
+
+    # ------------------------------------------------------------- corpus tab
+    def now() -> str:
+        return datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
+
+    def upload_knowledge(files, chunk_size):
+        if not files:
+            yield [gr.update(visible=False),
+                   gr.update(visible=True, value="No file selected. Please choose at least one file.")]
+            return
+        os.makedirs(docs_dir, exist_ok=True)
+        result = {"Info": ["StartTime", "EndTime", "Status", "Chunks"]}
+        failures = []
+        for file in files:
+            file_name = os.path.basename(file.name)
+            if file_name in IGNORE_FILE_LIST:
+                continue
+            start = now()
+            dest_path = os.path.join(docs_dir, file_name)
+            try:
+                shutil.copy2(file.name, dest_path)
+                response = application.add_document(dest_path, chunk_size=int(chunk_size))
+            except Exception as e:  # copying failed
+                response = {"status": "failed", "error": str(e)}
+            if response["status"] != "completed":
+                failures.append(f"{file_name}: {response.get('error', 'unknown error')}")
+            result[file_name] = [start, now(), response["status"], response.get("chunks", 0)]
+            yield [gr.update(visible=True, value=pd.DataFrame(result)), gr.update(visible=False)]
+        message = "Upload failed: " + "; ".join(failures) if failures else "Upload success"
+        yield [gr.update(visible=True, value=pd.DataFrame(result)), gr.update(visible=True, value=message)]
+
+    def clear_files():
+        return [gr.update(visible=False, value=pd.DataFrame()), gr.update(visible=False, value="")]
+
+    def list_documents() -> pd.DataFrame:
+        rows = []
+        for path in application.list_document_files():
+            stats = os.stat(path)
+            rows.append({
+                "Filename": os.path.basename(path),
+                "Size(KB)": round(stats.st_size / 1024, 2),
+                "CreateTime": datetime.fromtimestamp(stats.st_ctime, tz).strftime("%Y-%m-%d %H:%M:%S"),
+                "UpdateTime": datetime.fromtimestamp(stats.st_mtime, tz).strftime("%Y-%m-%d %H:%M:%S"),
+                "FileType": os.path.splitext(path)[1].lower(),
+            })
+        return pd.DataFrame(rows)
+
+    def refresh_file_list():
+        return gr.update(value=list_documents())
+
+    def delete_selected_file(selected_file_name):
+        if not selected_file_name:
+            gr.Info("Please select a file first")
+            return gr.update(value=list_documents()), gr.update(visible=False)
+        file_path = os.path.join(docs_dir, os.path.basename(selected_file_name))
+        if not os.path.exists(file_path):
+            gr.Warning(f"File not found: {selected_file_name}")
+            return gr.update(value=list_documents()), gr.update(visible=False)
+        try:
+            os.remove(file_path)
+            application.init_vector_store()
+            gr.Info(f"Deleted {selected_file_name} and rebuilt the index")
+        except Exception as e:
+            gr.Warning(f"Error deleting file: {e}")
+        return gr.update(value=list_documents()), gr.update(visible=False)
+
+    def get_file_chunks(file_path, chunk_size) -> pd.DataFrame:
+        try:
+            chunks = application.chunk_file(file_path, int(chunk_size))
+        except Exception as e:
+            logger.warning(f"Could not chunk {file_path}: {e}")
+            return pd.DataFrame()
+        return pd.DataFrame([{"Chunk ID": i, "Content": c, "Length": len(c)} for i, c in enumerate(chunks, 1)])
+
+    def on_file_select(files_df, chunk_size, evt: gr.SelectData):
+        try:
+            selected_filename = files_df.to_dict('records')[evt.index[0]]['Filename']
+        except (KeyError, IndexError, TypeError):
+            return None, None, gr.update(visible=False), gr.update(visible=False)
+        chunks_df = get_file_chunks(os.path.join(docs_dir, selected_filename), chunk_size)
+        return (selected_filename, f"Selected file: {selected_filename}", gr.update(visible=True),
+                gr.update(visible=True, value=chunks_df))
+
+    # --------------------------------------------------------------- chat tab
+    def predict(question, model_label, top_k, use_web, use_pattern, history: Optional[List[dict]] = None):
+        history = list(history or [])
+        if not question or not question.strip():
+            hidden = [gr.update(visible=False)] * MAX_JUDGE_CHECKBOXES
+            return ['', history, history, '', ''] + hidden
+        logger.info("User question: " + question)
+        profile = model_choices.get(model_label, "default")
+
+        web_content = ''
+        if use_web == 'Use':
+            try:
+                for r in application.web_searcher.retrieve(query=question, top_k=5):
+                    web_content += f"{r.get('title', '')} {r.get('body', '')}\n"
+            except Exception as e:
+                logger.warning(f"Web search failed: {e}")
+
+        if use_pattern == 'Only LLM':
+            answer, history = application.llm_chat(question, history, llm_profile=profile)
+            checkboxes = [gr.update(value=False, visible=False)] * MAX_JUDGE_CHECKBOXES
+            return ['', history, history, web_content, ''] + checkboxes
+
+        response, history, contents, rewrite_query = application.chat(
+            question=question, top_k=int(top_k), history=history, llm_profile=profile)
+        search_text = ''
         for idx, source in enumerate(contents):
-            sep = f'----------【搜索结果{idx + 1}：】---------------\n'
-            search_text += f'{sep}\n{source["text"]}\n分数：{source["score"]:.2f}\n\n'
-        # Add web content if available
+            search_text += f'----------【搜索结果{idx + 1}：】---------------\n\n{source["text"]}\n' \
+                           f'分数：{float(source["score"]):.2f}\n\n'
         if web_content:
-            search_text += "----------【网络检索内容】-----------\n"
-            search_text += web_content
+            search_text += "----------【网络检索内容】-----------\n" + web_content
         checkboxes = []
-        for idx,item in enumerate(contents[:5]):
-            checked = bool(item.get('label', 0))
-            label_text = item.get('text', '')
-            shortened_label = str(idx+1)+"."+shorten_label(label_text)
-            checkbox = gr.Checkbox(value=checked, visible=True, label=shortened_label, interactive=True)
-            checkboxes.append(checkbox)
-        return '', history, history, search_text, rewrite_query, checkboxes[0], checkboxes[1], checkboxes[2], \
-            checkboxes[3], checkboxes[4]
+        for idx in range(MAX_JUDGE_CHECKBOXES):
+            if idx < len(contents):
+                item = contents[idx]
+                checkboxes.append(gr.update(value=bool(item.get('label', 0)), visible=True,
+                                            label=f"{idx + 1}.{shorten_label(item.get('text', ''))}"))
+            else:
+                checkboxes.append(gr.update(value=False, visible=False))
+        return ['', history, history, search_text, rewrite_query] + checkboxes
 
-with gr.Blocks(theme="soft") as demo:
-    gr.Markdown("""<h1><center>TrustRAG Studio</center></h1><center><font size=3></center></font>""")
-    # ===== tab start
-    with gr.Tab("\N{rocket} Corpus"):
-        with gr.Row():
-            with gr.Column(scale=2):
-                upload_index = gr.Dropdown(
-                    choices=["default_index"],
-                    value="default_index",
-                    label="\N{book} Knowledge Name",
-                    elem_id="knowledge_name",
-                )
-                chunk_size = gr.Slider(
-                    minimum=128,
-                    maximum=1024,
-                    value=128,
-                    step=64,
-                    label="\N{GEAR} Chunk Size",
-                    info="Split Document With The Chunk Size",
-                    interactive=True
-                )
+    def clear_session():
+        return [], []
 
-                chunk_overlap = gr.Slider(
-                    minimum=0,
-                    maximum=128,
-                    value=0,
-                    step=1,
-                    label="\N{GEAR} Chunk Overlap",
-                    info="Chunk Overlap Within Chunks",
-                    interactive=True
-                )
+    # ----------------------------------------------------------------- layout
+    with gr.Blocks(theme="soft", title=settings.app.title) as demo:
+        gr.Markdown(f"<h1><center>{settings.app.title}</center></h1>")
+        with gr.Tab("\N{rocket} Corpus"):
+            with gr.Row():
+                with gr.Column(scale=2):
+                    chunk_size = gr.Slider(
+                        minimum=64, maximum=1024, value=settings.retrieval.chunk_size, step=64,
+                        label="\N{GEAR} Chunk Size", info="Split documents into chunks of this many tokens",
+                        interactive=True)
+                    gr.Markdown(f"**Docs:** `{docs_dir}`  \n**Index:** `{settings.paths.index_dir}`  \n"
+                                f"**Embedding:** `{settings.embedding.backend}:{settings.embedding.model}`")
+                with gr.Column(scale=8):
+                    selected_file = gr.State(None)
+                    files_df = gr.DataFrame(value=list_documents(), label="Current Documents", interactive=False)
+                    selected_file_info = gr.Markdown(visible=True)
+                    with gr.Row():
+                        refresh_btn = gr.Button("Refresh Files List")
+                        delete_btn = gr.Button("Delete Selected File", visible=False)
+                    with gr.Row():
+                        chunks_display = gr.DataFrame(label="Document Chunks", value=pd.DataFrame(),
+                                                      visible=False, interactive=False)
+                    refresh_btn.click(fn=refresh_file_list, outputs=[files_df])
+                    files_df.select(fn=on_file_select, inputs=[files_df, chunk_size],
+                                    outputs=[selected_file, selected_file_info, delete_btn, chunks_display])
+                    delete_btn.click(fn=delete_selected_file, inputs=[selected_file], outputs=[files_df, delete_btn])
 
-                enable_decontextualization = gr.Checkbox(
-                    label="Yes",
-                    value=True,
-                    info="Process with Contextual Decontextualization",
-                    elem_id="enable_Decontextualization",
-                    visible=True,
-                )
-            with gr.Column(scale=8):
-                selected_file = gr.State(None)
+                    with gr.Tab("Files"):
+                        upload_file = gr.File(label="Upload a knowledge file.", file_count="multiple")
+                        upload_file_state_df = gr.DataFrame(label="Upload Status Info", visible=False)
+                        upload_file_state = gr.Textbox(label="Upload Status", visible=False)
+                    with gr.Tab("Directory"):
+                        upload_file_dir = gr.File(label="Upload a knowledge directory.", file_count="directory")
+                        upload_dir_state_df = gr.DataFrame(label="Upload Status Info", visible=False)
+                        upload_dir_state = gr.Textbox(label="Upload Status", visible=False)
 
-                files_df = gr.DataFrame(
-                    value=list_documents(),
-                    label="Current Documents",
-                    interactive=False,
-                )
-                selected_file_info = gr.Markdown(visible=True)
-                with gr.Row():
-                    refresh_btn = gr.Button("Refresh Files List")
-                    delete_btn = gr.Button("Delete Selected File", visible=False)  # Initially hidden delete button
-                with gr.Row():
-                    # Add chunks display DataFrame
-                    chunks_display = gr.DataFrame(
-                            label="Document Chunks",
-                            value=pd.DataFrame(),
-                            visible=False,
-                            interactive=False
-                    )
+                    upload_file.upload(fn=upload_knowledge, inputs=[upload_file, chunk_size],
+                                       outputs=[upload_file_state_df, upload_file_state], api_name="upload_knowledge")
+                    upload_file.clear(fn=clear_files, outputs=[upload_file_state_df, upload_file_state],
+                                      api_name="clear_file")
+                    upload_file_dir.upload(fn=upload_knowledge, inputs=[upload_file_dir, chunk_size],
+                                           outputs=[upload_dir_state_df, upload_dir_state],
+                                           api_name="upload_knowledge_dir")
+                    upload_file_dir.clear(fn=clear_files, outputs=[upload_dir_state_df, upload_dir_state],
+                                          api_name="clear_file_dir")
 
-                refresh_btn.click(fn=refresh_file_list, outputs=[files_df])
-                files_df.select(
-                    fn=on_file_select,
-                    inputs=[files_df, chunk_size],
-                    outputs=[selected_file, selected_file_info, delete_btn, chunks_display]
-                )
-
-                # Handle file deletion
-                delete_btn.click(
-                    fn=delete_selected_file,
-                    inputs=[selected_file],
-                    outputs=[files_df, delete_btn]
-                )
-
-                with gr.Tab("Files"):
-                    upload_file = gr.File(
-                        label="Upload a knowledge file.", file_count="multiple"
-                    )
-                    upload_file_state_df = gr.DataFrame(
-                        label="Upload Status Info", visible=False
-                    )
-                    upload_file_state = gr.Textbox(label="Upload Status", visible=False)
-                with gr.Tab("Directory"):
-                    upload_file_dir = gr.File(
-                        label="Upload a knowledge directory.",
-                        file_count="directory",
-                    )
-                    upload_dir_state_df = gr.DataFrame(
-                        label="Upload Status Info", visible=False
-                    )
-                    upload_dir_state = gr.Textbox(label="Upload Status", visible=False)
-
-                upload_file.upload(
-                    fn=upload_files,
-                    inputs=[
-                        upload_file,
-                        chunk_size,
-                        chunk_overlap,
-                        upload_index,
-                    ],
-                    outputs=[upload_file_state_df, upload_file_state],
-                    api_name="upload_knowledge",
-                )
-                upload_file.clear(
-                    fn=clear_files,
-                    inputs=[],
-                    outputs=[upload_file_state_df, upload_file_state],
-                    api_name="clear_file",
-                )
-                dummy_component = gr.Textbox(visible=False, value="")
-                upload_file_dir.upload(
-                    fn=upload_knowledge,
-                    inputs=[
-                        upload_file_dir,
-                        chunk_size,
-                        chunk_overlap,
-                        upload_index,
-                    ],
-                    outputs=[upload_dir_state_df, upload_dir_state],
-                    api_name="upload_knowledge_dir",
-                )
-                upload_file_dir.clear(
-                    fn=clear_files,
-                    inputs=[],
-                    outputs=[upload_dir_state_df, upload_dir_state],
-                    api_name="clear_file_dir",
-                )
-    with gr.Tab("\N{fire} Chat"):
-        state = gr.State()
-        with gr.Row():
-            with gr.Column(scale=1):
-                embedding_model = gr.Dropdown(
-                    choices=[
-                        "text-embedding-3-large"
-                    ],
-                    label="Embedding model",
-                    value="text-embedding-3-large"
-                )
-
-                large_language_model = gr.Dropdown(
-                    choices=[
-                        "GPT-4O-ALL",
-                        "DeepSeek-R1",
-                    ],
-                    label="Large Language model",
-                    value="GPT-4O-ALL"
-                )
-
-                top_k = gr.Slider(
-                    minimum=1,
-                    maximum=20,
-                    value=5,
-                    step=1,
-                    label="Retrieve Top-k Documents",
-                    interactive=True
-                )
-
-                use_web = gr.Radio(
-                    choices=["Use", "Not used"],
-                    label="Web Search",
-                    info="Do you use network search? When using it, make sure the network is normal.",
-                    value="Not used",
-                    interactive=True
-                )
-                use_pattern = gr.Radio(
-                    choices=[
-                        'Only LLM',
-                        'RAG',
-                    ],
-                    label="Chat Mode",
-                    value='RAG',
-                    interactive=True
-                )
-                knowledge_name = gr.Dropdown(
-                    choices=[
-                        "default_index",
-                    ],
-                    label="Knowledge Name",
-                    value="default_index",
-                    interactive=True
-                )
-            with gr.Column(scale=4):
-                with gr.Row():
-                    chatbot = gr.Chatbot([{"role": "system", "content": "Hi~ I am your  assistant. I'm glad to serve you."}],
-                                         label='TrustRAG Application', height=650, type="messages")
-                with gr.Row():
+        with gr.Tab("\N{fire} Chat"):
+            state = gr.State([])
+            with gr.Row():
+                with gr.Column(scale=1):
+                    large_language_model = gr.Dropdown(choices=list(model_choices), value=next(iter(model_choices)),
+                                                       label="Large Language model")
+                    top_k = gr.Slider(minimum=1, maximum=20, value=settings.retrieval.top_k, step=1,
+                                      label="Retrieve Top-k Documents", interactive=True)
+                    use_web = gr.Radio(choices=["Use", "Not used"], label="Web Search",
+                                       info="Add DuckDuckGo results (requires network access).",
+                                       value="Use" if settings.pipeline.use_web_search else "Not used",
+                                       interactive=True)
+                    use_pattern = gr.Radio(choices=['Only LLM', 'RAG'], label="Chat Mode", value='RAG',
+                                           interactive=True)
+                with gr.Column(scale=4):
+                    chatbot = gr.Chatbot(
+                        [{"role": "assistant", "content": "Hi~ I am your assistant. I'm glad to serve you."}],
+                        label='TrustRAG Application', height=650, **_CHATBOT_KWARGS)
                     message = gr.Textbox(label='Please enter a question')
-                with gr.Row():
-                    clear_history = gr.Button(" Clear")
-                    send = gr.Button(" Send")
-                with gr.Row():
-                    gr.Markdown(
-                        """>Remind：[TrustRAG Application](https://github.com/gomate-community/TrustRAG/issues)If you have any questions, please provide feedback in [Github Issue区](https://github.com/gomate-community/TrustRAG/issues) .""")
-            with gr.Column(scale=2):
-                with gr.Row():
+                    with gr.Row():
+                        clear_history = gr.Button("Clear")
+                        send = gr.Button("Send")
+                    gr.Markdown(">If you have any questions, please open a "
+                                "[GitHub issue](https://github.com/gomate-community/TrustRAG/issues).")
+                with gr.Column(scale=2):
                     rewrite = gr.Textbox(label='Query Reformulate')
-                with gr.Row():
-                    # todo:创建judge显示结果，使用复选框
-                    with gr.Column() as checkbox_container:
-                        # gr.Markdown("Document Judge")
-                        checkbox_outputs = [gr.Checkbox(visible=False, interactive=True) for _ in range(5)]
-                with gr.Row():
-                    search = gr.Textbox(label='Claim Attribute')
+                    with gr.Column():
+                        checkbox_outputs = [gr.Checkbox(visible=False, interactive=False)
+                                            for _ in range(MAX_JUDGE_CHECKBOXES)]
+                    search = gr.Textbox(label='Claim Attribute', lines=6)
 
-            # submit
-            send.click(predict,
-                       inputs=[
-                           message,
-                           large_language_model,
-                           embedding_model,
-                           top_k,
-                           use_web,
-                           use_pattern,
-                           state
-                       ],
-                       outputs=[message, chatbot, state, search, rewrite] + checkbox_outputs)
+            inputs = [message, large_language_model, top_k, use_web, use_pattern, state]
+            outputs = [message, chatbot, state, search, rewrite] + checkbox_outputs
+            send.click(predict, inputs=inputs, outputs=outputs)
+            message.submit(predict, inputs=inputs, outputs=outputs)
+            clear_history.click(fn=clear_session, outputs=[chatbot, state], queue=False)
+    return demo
 
-            # clear
-            clear_history.click(fn=clear_session,
-                                inputs=[],
-                                outputs=[chatbot, state],
-                                queue=False)
-            # enter
-            message.submit(predict,
-                           inputs=[
-                               message,
-                               large_language_model,
-                               embedding_model,
-                               top_k,
-                               use_web,
-                               use_pattern,
-                               state
-                           ],
-                           outputs=[message, chatbot, state, search, rewrite] + checkbox_outputs)
-    with gr.Tab("\N{book} DeepRsearch"):
-        with gr.Row():
-            gr.Markdown(
-                """DeepResearch Mode""")
 
-demo.queue(max_size=2).launch(
-    server_name='0.0.0.0',
-    server_port=7860,
-    share=True,
-    show_error=True,
-    debug=True,
-    inbrowser=False,
-)
+def parse_args(argv=None, default_config: str = DEFAULT_CONFIG):
+    parser = argparse.ArgumentParser(description="TrustRAG Studio")
+    parser.add_argument("--config", default=os.getenv("TRUSTRAG_CONFIG") or default_config,
+                        help="JSON/YAML config file (default: %(default)s)")
+    parser.add_argument("--host", help="override app.host")
+    parser.add_argument("--port", type=int, help="override app.port")
+    parser.add_argument("--share", action="store_true", help="create a public gradio.live link")
+    parser.add_argument("--rebuild-index", action="store_true", help="re-index paths.docs_dir at start-up")
+    return parser.parse_args(argv)
+
+
+def main(argv=None, default_config: str = DEFAULT_CONFIG):
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+    args = parse_args(argv, default_config)
+    settings = load_settings(args.config)
+    if args.host:
+        settings.app.host = args.host
+    if args.port:
+        settings.app.port = args.port
+    if args.share:
+        settings.app.share = True
+    logger.info(f"Loaded config {args.config}: {settings.to_dict()}")
+
+    application = RagApplication(settings)
+    application.load_or_build_vector_store(rebuild=args.rebuild_index or settings.app.rebuild_index_on_start)
+    demo = build_demo(application)
+    demo.queue(max_size=settings.app.queue_size).launch(
+        server_name=settings.app.host,
+        server_port=settings.app.port,
+        share=settings.app.share,
+        show_error=True,
+        inbrowser=False,
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -5,9 +5,7 @@ from typing import List
 import tiktoken
 
 from trustrag.modules.refiner.summary import GLMSummarizationModel
-from trustrag.modules.vector.embedding import BaseEmbeddingModel
-from trustrag.modules.vector.embedding import OpenAIEmbeddingModel
-from trustrag.modules.vector.embedding import SBertEmbedding
+from trustrag.modules.retrieval.embedding import BaseEmbeddingModel, OpenAIEmbeddingModel, SBertEmbeddingModel
 from trustrag.modules.retrieval.raptor.cluster_tree_builder import ClusterTreeBuilder, ClusterTreeConfig
 from trustrag.modules.retrieval.raptor.tree_structures import Node, Tree
 from trustrag.modules.retrieval.base import BaseRetriever
@@ -332,13 +330,20 @@ class TreeRetriever(BaseRetriever):
 
 
 if __name__ == '__main__':
-    is_rebuild = False
+    import os
+    import sys
+
+    # Usage: python tree_retriever.py [txt files to build the tree from ...]
+    # Without files an existing tree.pkl is loaded. Model locations come from
+    # TRUSTRAG_SBERT_MODEL and TRUSTRAG_SUMMARY_MODEL.
+    new_files = sys.argv[1:]
+    is_rebuild = bool(new_files)
     tree_builder_type = 'cluster'
     tree_builder_class, tree_builder_config_class = supported_tree_builders[
         tree_builder_type
     ]
     embedding_model = SBertEmbeddingModel(
-        model_name=r"I:\pretrained_models\bert\english\paraphrase-multilingual-mpnet-base-v2")
+        model_name=os.getenv("TRUSTRAG_SBERT_MODEL", "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"))
 
     tree_retriever_config = TreeRetrieverConfig(
         tokenizer=None,
@@ -351,7 +356,7 @@ if __name__ == '__main__':
         start_layer=None,
     )
     if is_rebuild:
-        summary_model = GLMSummarizationModel(model_name_or_path=r"I:\pretrained_models\llm\chatglm3-6b")
+        summary_model = GLMSummarizationModel(model_name_or_path=os.getenv("TRUSTRAG_SUMMARY_MODEL", "THUDM/chatglm3-6b"))
         tree_builder_config = tree_builder_config_class(
             tokenizer=None,
             max_tokens=100,
@@ -365,15 +370,7 @@ if __name__ == '__main__':
             cluster_embedding_model="sbert",
         )
         tree_builder = tree_builder_class(tree_builder_config)
-        # with open(r'H:\Projects\GoMate\data\docs\sample.txt', 'r') as file:
-        #     text = file.read()
         text = ''
-        new_files = [
-            r'H:\Projects\GoMate\data\docs\伊朗.txt',
-            r'H:\Projects\GoMate\data\docs\伊朗总统罹难事件.txt',
-            r'H:\Projects\GoMate\data\docs\伊朗总统莱希及多位高级官员遇难的直升机事故.txt',
-            r'H:\Projects\GoMate\data\docs\伊朗问题.txt',
-        ]
         for filename in new_files:
             with open(filename, 'r',encoding="utf-8") as file:
                 text += file.read()

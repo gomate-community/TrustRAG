@@ -2,7 +2,7 @@ from trustrag.modules.vector.embedding import SentenceTransformerEmbedding
 from trustrag.modules.engine.chroma import ChromaEngine
 if __name__ == '__main__':
     # 初始化 MilvusEngine
-    local_embedding_generator = SentenceTransformerEmbedding(model_name_or_path=r"H:\pretrained_models\mteb\all-MiniLM-L6-v2", device="cuda")
+    local_embedding_generator = SentenceTransformerEmbedding(model_name_or_path="models/all-MiniLM-L6-v2", device="cuda")
     chroma_engine = ChromaEngine(
         collection_name="my_collection",
         embedding_generator=local_embedding_generator,

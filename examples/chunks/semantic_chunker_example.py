@@ -9,7 +9,7 @@ if __name__ == "__main__":
     # Create the embedding generator
     # If you're using a local model like in your original code, specify the path
     embedding_generator = SentenceTransformerEmbedding(
-        model_name_or_path="G:/pretrained_models/mteb/bge-m3"  # Change to your model path if needed
+        model_name_or_path="BAAI/bge-m3"  # Change to your model path if needed
     )
 
     chunker = SemanticChunker(embedding_generator)

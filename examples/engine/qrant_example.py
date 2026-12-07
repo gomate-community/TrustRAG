@@ -2,14 +2,14 @@ from trustrag.modules.engine.qdrant import QdrantEngine
 from trustrag.modules.vector.embedding import SentenceTransformerEmbedding
 if __name__ == "__main__":
     # Initialize embedding generators
-    local_embedding_generator = SentenceTransformerEmbedding(model_name_or_path="G:/pretrained_models/mteb/bge-m3", device="cuda")
+    local_embedding_generator = SentenceTransformerEmbedding(model_name_or_path="BAAI/bge-m3", device="cuda")
     # openai_embedding_generator = OpenAIEmbedding(api_key="your_key", base_url="https://ark.cn-beijing.volces.com/api/v3", model="your_model_id")
     print(local_embedding_generator.model)
     # Initialize QdrantEngine with local embedding generator
     qdrant_engine = QdrantEngine(
         collection_name="startups",
         embedding_generator=local_embedding_generator,
-        qdrant_client_params={"host": "192.168.1.5", "port": 6333},
+        qdrant_client_params={"host": "localhost", "port": 6333},
         vector_size=local_embedding_generator.embedding_size
     )
     upload=False

@@ -68,7 +68,7 @@ def main():
     logger.info("Starting PDF processing with MineruParser")
     total_pdfs = 0
     processed_pdfs = 0
-    pdfs_dir = "G:/BaiduNetdiskDownload/Downloader/downloads/pdfs"
+    pdfs_dir = "./data/pdfs"
     
     if not os.path.exists(pdfs_dir):
         logger.error(f"Directory not found: {pdfs_dir}")

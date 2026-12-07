@@ -104,8 +104,11 @@ class GPT3SummarizationModel(BaseSummarizationModel):
 
 
 if __name__ == '__main__':
-    glm_summarization = GLMSummarizationModel(model_name_or_path=r"I:\pretrained_models\llm\chatglm3-6b")
-    with open(r'H:\Projects\GoMate\data\docs\sample.txt', 'r') as file:
+    import sys
+
+    # Usage: python summary.py <chatglm3-6b model dir> <text file>
+    glm_summarization = GLMSummarizationModel(model_name_or_path=sys.argv[1])
+    with open(sys.argv[2], 'r', encoding='utf-8') as file:
         text = file.read()
 
     summarization_text=glm_summarization.summarize(text[:200])
