@@ -49,6 +49,19 @@ class LLMRewriter(BaseRewriter):
             return []
         return [q.strip(" \t\"'`") for q in _SEPARATORS.split(response) if q.strip(" \t\"'`")]
 
+    def rewrite_followup(self, query: str, history: list) -> str:
+        """Resolve references using the supplied conversation window in one call."""
+        instruction = (
+            "根据最近的对话，将用户的最后一个问题补全为可独立检索的问题。"
+            "保留用户使用的语言和明确提到的实体。若用户切换话题，仅保留与新话题相关的信息。"
+            "只输出检索问题，不要回答。"
+        )
+        messages = history + [{"role": "user", "content": query}]
+        response, _ = self.chat.chat(system=f"{self.system_prompt}\n{instruction}", history=messages,
+                                     gen_conf={"temperature": self.temperature})
+        response = response.strip()
+        return "" if response.startswith("**ERROR**") else response
+
 
 if __name__ == '__main__':
     # Uses OPENAI_API_KEY / OPENAI_BASE_URL from the environment.

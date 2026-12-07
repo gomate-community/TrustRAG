@@ -58,6 +58,45 @@ def test_build_chat_and_reload(tmp_path, docs_dir):
     assert len(app2.retriever) == len(app.retriever)
 
 
+@pytest.mark.parametrize(("question", "resolved", "topic"), [
+    ("它支持哪些索引？", "FAISS 支持哪些索引？", "FAISS"),
+    ("那 PostgreSQL 呢？", "PostgreSQL 支持哪些索引？", "PostgreSQL"),
+])
+def test_followup_query_reaches_retriever(tmp_path, docs_dir, question, resolved, topic, monkeypatch):
+    llm = FakeLLM(lambda prompt: resolved if prompt == question else "answer")
+    app, _ = make_app(tmp_path, docs_dir, llm=llm, use_judger=False)
+    app.retriever.build_from_texts(["FAISS 支持 IVF 索引。", "PostgreSQL 支持 GIN 索引。"])
+    queries = []
+    retrieve = app.retriever.retrieve
+
+    def record_query(query, top_k):
+        queries.append(query)
+        return retrieve(query, top_k)
+
+    monkeypatch.setattr(app.retriever, "retrieve", record_query)
+    history = [{"role": "user", "content": "介绍 FAISS"},
+               {"role": "assistant", "content": "FAISS 是向量检索库。"}]
+    _, updated, contents, rewritten = app.chat(question, top_k=1, history=history)
+    user_message = {"role": "user", "content": question}
+    assert llm.calls[0]["history"] == history + [user_message]
+    assert len(llm.calls) == 2
+    assert queries == [resolved] and rewritten == resolved
+    assert contents[0]["text"].startswith(topic)
+    assert updated[-2] == user_message
+
+
+@pytest.mark.parametrize("turns", [0, 1, 5])
+def test_rewrite_history_window(tmp_path, docs_dir, turns):
+    app, llm = make_app(tmp_path, docs_dir, rewrite_history_turns=turns, use_judger=False)
+    history = [{"role": role, "content": f"{role}-{i}"}
+               for i in range(6) for role in ("user", "assistant")]
+    app.chat("follow-up", history=history)
+    rewrite_messages = llm.calls[0]["history"]
+    assert rewrite_messages[:-1] == (history[-2 * turns:] if turns else [])
+    assert "follow-up" in rewrite_messages[-1]["content"]
+    assert llm.calls[-1]["history"][:-1] == history
+
+
 def test_rebuild_does_not_duplicate(tmp_path, docs_dir):
     app, _ = make_app(tmp_path, docs_dir)
     n = app.init_vector_store()

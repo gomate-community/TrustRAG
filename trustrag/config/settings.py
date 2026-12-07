@@ -96,6 +96,11 @@ class PipelineSettings:
     web_search_proxy: Optional[str] = None
     web_search_timeout: int = 20
     system_prompt: str = "你是一个可信可靠的问答助手。"
+    rewrite_history_turns: int = 3
+
+    def __post_init__(self):
+        if type(self.rewrite_history_turns) is not int or self.rewrite_history_turns < 0:
+            raise ValueError("pipeline.rewrite_history_turns must be a non-negative integer")
 
 
 @dataclass
