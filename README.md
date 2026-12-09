@@ -73,6 +73,7 @@ python pipeline.py
 **“Reliable input, Trusted output”**
 
 ## 🎉 Update Log
+- 🌐 **2026.12.9** Added `FirecrawlEngine` to the `websearch` engine as an optional alternative to **DuckDuck** and **Searxn**: [Firecrawl](https://www.firecrawl.dev/?utm_source=trustrag&utm_medium=integration) web search with optional page content as Markdown, reads `FIRECRAWL_API_KEY`; see [examples/retrievers/firecrawl_search.py](examples/retrievers/firecrawl_search.py)
 - 🎬 **2026.6.25** Added **TwelveLabs** video integration: `Marengo` multimodal embeddings (512-dim, shared text/image/audio/video space) and `Pegasus` video understanding, optional, install with `pip install twelvelabs`; see [examples/vectors/twelvelabs_embedding_example.py](examples/vectors/twelvelabs_embedding_example.py)
 - 📑 **2025.3.8** Supports **Deep Search**, enables slow thinking, and generates research reports.
 - 🌐 **2025.3.4** Added `websearch` engine for online searches, supporting **DuckDuck** and **Searxn**
