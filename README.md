@@ -175,6 +175,23 @@ answer, total_tokens = chat.chat(
 )
 ```
 
+[Atlara](https://atlara.ai) (local-first, OpenAI-compatible; open models plus Claude, GPT and Gemini with one key, from https://cloud.atlara.ai) works the same way:
+
+```python
+import os
+
+from trustrag.modules.generator.chat import AtlaraChat
+
+chat = AtlaraChat(
+    key=os.environ["ATLARA_API_KEY"],
+    model_name=os.getenv("ATLARA_MODEL", "DeepSeek-V4.1-Flash"),
+)
+answer, total_tokens = chat.chat(
+    system="Answer using the supplied context.",
+    history=[{"role": "user", "content": "What is TrustRAG?"}],
+)
+```
+
 ### 3 Document Parsing and Chunking
 
 ```text

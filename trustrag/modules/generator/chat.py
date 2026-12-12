@@ -141,6 +141,15 @@ class AtlasCloudChat(Base):
     api_key_env = "ATLASCLOUD_API_KEY"
 
 
+class AtlaraChat(Base):
+    """Atlara's OpenAI-compatible endpoint (local-first; open models plus Claude, GPT
+    and Gemini with one key): https://atlara.ai/ . Model ids are case-sensitive."""
+
+    default_model = "DeepSeek-V4.1-Flash"
+    default_base_url = "https://api.atlara.ai/v1"
+    api_key_env = "ATLARA_API_KEY"
+
+
 class DeepSeekChat(Base):
     """https://platform.deepseek.com/usage"""
 
