@@ -167,7 +167,7 @@ from trustrag.modules.generator.chat import AtlasCloudChat
 
 chat = AtlasCloudChat(
     key=os.environ["ATLASCLOUD_API_KEY"],
-    model_name=os.getenv("ATLASCLOUD_MODEL", "openai/gpt-4.1-mini"),
+    model_name=os.getenv("ATLASCLOUD_MODEL", "deepseek-ai/deepseek-v4-flash"),
 )
 answer, total_tokens = chat.chat(
     system="Answer using the supplied context.",

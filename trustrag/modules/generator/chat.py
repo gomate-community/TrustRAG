@@ -136,7 +136,7 @@ class OpenAIChat(Base):
 class AtlasCloudChat(Base):
     """Atlas Cloud's OpenAI-compatible endpoint: https://www.atlascloud.ai/"""
 
-    default_model = "openai/gpt-4.1-mini"
+    default_model = "deepseek-ai/deepseek-v4-flash"
     default_base_url = "https://api.atlascloud.ai/v1"
     api_key_env = "ATLASCLOUD_API_KEY"
 

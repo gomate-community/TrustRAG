@@ -64,7 +64,7 @@ def test_atlas_cloud_chat_defaults_and_overrides(monkeypatch):
     monkeypatch.setenv("ATLASCLOUD_API_KEY", "atlas-key")
     chat = AtlasCloudChat()
     assert chat.base_url == "https://api.atlascloud.ai/v1"
-    assert chat.model_name == "openai/gpt-4.1-mini"
+    assert chat.model_name == "deepseek-ai/deepseek-v4-flash"
     assert chat.client.api_key == "atlas-key"
     custom = AtlasCloudChat(key="k", model_name="qwen/qwen3.5-flash", base_url="https://example.com/v1")
     assert (custom.base_url, custom.model_name) == ("https://example.com/v1", "qwen/qwen3.5-flash")
