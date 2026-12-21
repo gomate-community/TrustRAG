@@ -141,6 +141,17 @@ class AtlasCloudChat(Base):
     api_key_env = "ATLASCLOUD_API_KEY"
 
 
+class HopscotchChat(Base):
+    """Hopscotch's OpenAI-compatible router: https://hopscotchlabs.ai/
+
+    Model ids are pinned ``provider/model``, e.g. ``z-ai/glm-5.3``.
+    """
+
+    default_model = "z-ai/glm-5.3"
+    default_base_url = "https://api.hopscotchlabs.ai/v1"
+    api_key_env = "HOPSCOTCH_API_KEY"
+
+
 class DeepSeekChat(Base):
     """https://platform.deepseek.com/usage"""
 

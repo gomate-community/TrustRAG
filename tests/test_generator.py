@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from trustrag.modules.generator import build_llm
-from trustrag.modules.generator.chat import AtlasCloudChat, Base, DeepSeekChat, OpenAIChat
+from trustrag.modules.generator.chat import AtlasCloudChat, Base, DeepSeekChat, HopscotchChat, OpenAIChat
 from trustrag.config.settings import LLMSettings
 
 
@@ -68,3 +68,13 @@ def test_atlas_cloud_chat_defaults_and_overrides(monkeypatch):
     assert chat.client.api_key == "atlas-key"
     custom = AtlasCloudChat(key="k", model_name="qwen/qwen3.5-flash", base_url="https://example.com/v1")
     assert (custom.base_url, custom.model_name) == ("https://example.com/v1", "qwen/qwen3.5-flash")
+
+
+def test_hopscotch_chat_defaults_and_overrides(monkeypatch):
+    monkeypatch.setenv("HOPSCOTCH_API_KEY", "hopscotch-key")
+    chat = HopscotchChat()
+    assert chat.base_url == "https://api.hopscotchlabs.ai/v1"
+    assert chat.model_name == "z-ai/glm-5.3"
+    assert chat.client.api_key == "hopscotch-key"
+    custom = HopscotchChat(key="k", model_name="anthropic/claude-sonnet-5-5", base_url="https://example.com/v1")
+    assert (custom.base_url, custom.model_name) == ("https://example.com/v1", "anthropic/claude-sonnet-5-5")
