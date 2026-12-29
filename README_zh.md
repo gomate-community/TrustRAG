@@ -631,3 +631,7 @@ app后台日志：
   url={https://arxiv.org/abs/2502.13719}
 }
 ```
+
+## 许可证
+
+TrustRAG 采用 [Apache License 2.0](LICENSE) 开源许可证。

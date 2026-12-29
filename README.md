@@ -471,3 +471,7 @@ If the group is full or for cooperation and exchange, please contact:
   url={https://arxiv.org/abs/2502.13719}
 }
 ```
+
+## License
+
+TrustRAG is licensed under the [Apache License, Version 2.0](LICENSE).
