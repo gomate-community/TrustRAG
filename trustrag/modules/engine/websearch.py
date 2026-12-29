@@ -1,3 +1,4 @@
+import os
 from typing import List, Dict, Optional, Union, Any
 import requests
 from duckduckgo_search import DDGS
@@ -129,6 +130,70 @@ class SearxngEngine:
         except requests.RequestException as e:
             print(f"Request error: {e}")
             return []
+
+
+class FirecrawlEngine:
+    def __init__(
+            self,
+            api_key: Optional[str] = None,
+            timeout: int = 20,
+            scrape_content: bool = False
+    ) -> None:
+        """
+        Initialize the FirecrawlEngine class.
+
+        :param api_key: Firecrawl API key, defaults to the FIRECRAWL_API_KEY environment variable
+        :param timeout: Request timeout in seconds, default is 20
+        :param scrape_content: If True, return each result's page content as Markdown in 'body'
+        """
+        self.api_key = api_key or os.environ.get("FIRECRAWL_API_KEY")
+        if not self.api_key:
+            raise ValueError("Firecrawl API key is required: pass api_key or set FIRECRAWL_API_KEY")
+        self.timeout = timeout
+        self.scrape_content = scrape_content
+        self.search_url = "https://api.firecrawl.dev/v2/search"
+
+    def search(self, query: str, top_k: int = 5) -> List[Dict[str, str]]:
+        """
+        Perform a search and return the results.
+
+        :param query: Search keyword(s)
+        :param top_k: Maximum number of results to return, default is 5
+        :return: List of search results, each result is a dictionary with keys 'title', 'href', and 'body'
+        """
+        payload = {"query": query, "limit": top_k, "origin": "trustrag"}
+        if self.scrape_content:
+            payload["scrapeOptions"] = {"formats": ["markdown"]}
+        response = requests.post(
+            self.search_url,
+            json=payload,
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            timeout=self.timeout
+        )
+        response.raise_for_status()
+        items = response.json().get("data", {}).get("web", [])
+        results = []
+        for item in items:
+            metadata = item.get("metadata") or {}
+            body = item.get("markdown") if self.scrape_content else None
+            results.append({
+                "title": item.get("title") or metadata.get("title", ""),
+                "href": item.get("url") or metadata.get("sourceURL", ""),
+                "body": body or item.get("description", ""),
+            })
+        return results[:top_k]
+
+    def print_results(self, results: List[Dict[str, str]]) -> None:
+        """
+        Print the search results in a readable format.
+
+        :param results: List of search results, each result is a dictionary with keys 'title', 'href', and 'body'
+        """
+        for i, result in enumerate(results, start=1):
+            print(f"Result {i}:")
+            print(f"Title: {result['title']}")
+            print(f"URL: {result['href']}")
+            print(f"Body: {result['body']}\n")
 
 
 # Example usage
