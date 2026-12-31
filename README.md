@@ -175,6 +175,23 @@ answer, total_tokens = chat.chat(
 )
 ```
 
+Hopscotch can be used the same way (model ids are pinned `provider/model`):
+
+```python
+import os
+
+from trustrag.modules.generator.chat import HopscotchChat
+
+chat = HopscotchChat(
+    key=os.environ["HOPSCOTCH_API_KEY"],
+    model_name=os.getenv("HOPSCOTCH_MODEL", "z-ai/glm-5.3"),
+)
+answer, total_tokens = chat.chat(
+    system="Answer using the supplied context.",
+    history=[{"role": "user", "content": "What is TrustRAG?"}],
+)
+```
+
 ### 3 Document Parsing and Chunking
 
 ```text
