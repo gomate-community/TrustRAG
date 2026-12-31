@@ -141,6 +141,27 @@ class AtlasCloudChat(Base):
     api_key_env = "ATLASCLOUD_API_KEY"
 
 
+class AIAPINetworkChat(Base):
+    """AI API (aiapi.network), an OpenAI-compatible endpoint: https://aiapi.network/"""
+
+    default_model = "deepseek-v4.1-flash"
+    default_base_url = "https://api.aiapi.network/v1"
+    api_key_env = "AIAPI_NETWORK_API_KEY"
+
+    def __init__(self, key: Optional[str] = None, *args, client: Optional[OpenAI] = None, **kwargs):
+        key = key or os.getenv(self.api_key_env)
+        # Base would fall back to OPENAI_API_KEY, which belongs to another service.
+        if not key and client is None:
+            raise ValueError(f"Set {self.api_key_env} or pass key")
+        super().__init__(key, *args, client=client, **kwargs)
+        if client is None:
+            # The SDK fills these from OPENAI_CUSTOM_HEADERS, OPENAI_ORG_ID and
+            # OPENAI_PROJECT_ID. They are meant for OpenAI only.
+            self.client._custom_headers = {}
+            self.client.organization = None
+            self.client.project = None
+
+
 class DeepSeekChat(Base):
     """https://platform.deepseek.com/usage"""
 

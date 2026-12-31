@@ -175,6 +175,23 @@ answer, total_tokens = chat.chat(
 )
 ```
 
+AI API (aiapi.network) can be used in the same way, with a key from https://aiapi.network/keys:
+
+```python
+import os
+
+from trustrag.modules.generator.chat import AIAPINetworkChat
+
+chat = AIAPINetworkChat(
+    key=os.environ["AIAPI_NETWORK_API_KEY"],
+    model_name=os.getenv("AIAPI_NETWORK_MODEL", "deepseek-v4.1-flash"),
+)
+answer, total_tokens = chat.chat(
+    system="Answer using the supplied context.",
+    history=[{"role": "user", "content": "What is TrustRAG?"}],
+)
+```
+
 ### 3 Document Parsing and Chunking
 
 ```text
