@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from trustrag.modules.generator import build_llm
-from trustrag.modules.generator.chat import AtlasCloudChat, Base, DeepSeekChat, OpenAIChat
+from trustrag.modules.generator.chat import AtlaraChat, AtlasCloudChat, Base, DeepSeekChat, OpenAIChat
 from trustrag.config.settings import LLMSettings
 
 
@@ -68,3 +68,13 @@ def test_atlas_cloud_chat_defaults_and_overrides(monkeypatch):
     assert chat.client.api_key == "atlas-key"
     custom = AtlasCloudChat(key="k", model_name="qwen/qwen3.5-flash", base_url="https://example.com/v1")
     assert (custom.base_url, custom.model_name) == ("https://example.com/v1", "qwen/qwen3.5-flash")
+
+
+def test_atlara_chat_defaults_and_overrides(monkeypatch):
+    monkeypatch.setenv("ATLARA_API_KEY", "atlara-key")
+    chat = AtlaraChat()
+    assert chat.base_url == "https://api.atlara.ai/v1"
+    assert chat.model_name == "DeepSeek-V4.1-Flash"
+    assert chat.client.api_key == "atlara-key"
+    custom = AtlaraChat(key="k", model_name="GLM-5.3", base_url="https://example.com/v1")
+    assert (custom.base_url, custom.model_name) == ("https://example.com/v1", "GLM-5.3")
